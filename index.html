@@ -1088,7 +1088,7 @@ function renderDashboard() {
           } }, icon('trash'), ' Löschen') : null,
           h('button', { class: 'btn', onClick: () => { S.modal = false; render(); } }, 'Abbrechen'),
           // ✅ Speichern über Supabase
-          h('button', { id: 'save-btn', class: 'btn btn-primary', onClick: async () => {
+		  h('button', { id: 'save-btn', class: 'btn btn-primary', onClick: async () => {
             const saveBtn = $('save-btn');
             if (S.saving) return;
             S.saving = true;
@@ -1110,8 +1110,13 @@ function renderDashboard() {
             }
             const ok = await savePlant(ep, { name, street, zip, city, kwp, orient, ttype, tariff, commissionDate });
             S.saving = false;
-            if (ok) { S.modal = false; render(); loadPlant(S.selected); }
-            else if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Speichern'; }
+            if (ok) {
+              S.modal = false;
+              clearInterval(S.liveTimer);
+              clearInterval(S.weatherTimer);
+              render();
+              if (S.selected) loadPlant(S.selected);
+            } else if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Speichern'; }
           } }, 'Speichern')
         )
       )
@@ -1141,7 +1146,7 @@ function render() {
   // Auth-State-Listener ZUERST registrieren, fängt auch den initialen Session-Restore ab
   sb.auth.onAuthStateChange(async (event, session) => {
     if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
-      if (session && S.view !== 'dashboard') {
+      if (session && S.view !== 'dashboard' && event !== 'TOKEN_REFRESHED') {
         S.user = session.user;
         S.view = 'dashboard';
         await loadUserPlants();
