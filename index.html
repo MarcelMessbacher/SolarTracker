@@ -417,6 +417,7 @@ async function doAuth(isLogin) {
 // Anlage speichern (neu oder bearbeiten)
 async function savePlant(ep, formData) {
   const payload = {
+    user_id:         (await sb.auth.getUser()).data.user.id,  // ← neu
     name:            formData.name,
     street:          formData.street,
     zip:             formData.zip,
