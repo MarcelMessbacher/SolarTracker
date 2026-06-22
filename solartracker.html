@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SolarTrack – Solarerträge in Echtzeit</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<!-- ✅ Supabase SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     --bg-primary: #ffffff;
@@ -69,7 +71,6 @@
 
   .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
 
-  /* Sidebar */
   .sidebar {
     background: var(--bg-primary);
     border-right: 0.5px solid var(--border);
@@ -119,10 +120,8 @@
   }
   .logout-btn:hover { background: var(--bg-secondary); color: var(--text-primary); }
 
-  /* Main */
   .main { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
 
-  /* Badges */
   .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 8px; border-radius: 20px; font-weight: 500; }
   .badge-green { background: var(--bg-success); color: var(--text-success); }
   .badge-amber { background: var(--bg-warning); color: var(--text-warning); }
@@ -130,7 +129,6 @@
   .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block; animation: pulse 2s infinite; }
   @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
 
-  /* Top card */
   .sun-card {
     background: var(--bg-primary); border: 0.5px solid var(--border);
     border-radius: var(--radius-lg); padding: 1.25rem;
@@ -140,17 +138,12 @@
   .plant-meta { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
   .badge-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
   .arc-inner { display: flex; align-items: center; gap: 2rem; }
-  /* NEW: 3-column grid for 6 metrics */
   .metrics-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; flex: 1; }
-  .metric {
-    background: var(--bg-secondary); border-radius: var(--radius-md);
-    padding: .75rem 1rem;
-  }
+  .metric { background: var(--bg-secondary); border-radius: var(--radius-md); padding: .75rem 1rem; }
   .metric-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
   .metric-val { font-size: 20px; font-weight: 600; }
   .metric-unit { font-size: 13px; color: var(--text-secondary); font-weight: 400; }
 
-  /* Weather row */
   .weather-row {
     display: flex; align-items: center; gap: 1.5rem; padding: .75rem 1rem;
     background: var(--bg-primary); border: 0.5px solid var(--border);
@@ -159,23 +152,19 @@
   .weath-item { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); }
   .weath-val { color: var(--text-primary); font-weight: 500; }
 
-  /* Forecast cards */
   .forecast-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
   .forecast-card {
     background: var(--bg-primary); border: 0.5px solid var(--border);
     border-radius: var(--radius-lg); padding: 1rem;
   }
   .fc-period { font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; display: flex; align-items: center; gap: 5px; }
-  /* NEW: "already produced" row */
   .fc-done { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; border-bottom: 0.5px solid var(--border); padding-bottom: 4px; }
   .fc-kwh { font-size: 18px; font-weight: 600; margin-bottom: 2px; }
   .fc-eur { font-size: 13px; color: var(--text-secondary); }
-  /* NEW: total incl. forecast row */
   .fc-total { font-size: 11px; color: var(--text-secondary); margin-top: 5px; padding-top: 4px; border-top: 0.5px solid var(--border); }
   .fc-bar { height: 4px; border-radius: 2px; background: var(--border); margin-top: 8px; }
   .fc-fill { height: 4px; border-radius: 2px; background: var(--amber); }
 
-  /* Tabs */
   .tab-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .tabs {
     display: flex; gap: 3px; background: var(--bg-secondary);
@@ -191,7 +180,6 @@
   }
   .tab:hover:not(.active) { color: var(--text-primary); }
 
-  /* NEW: kWh / € unit toggle */
   .tab-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .chart-unit-toggle {
     display: flex; gap: 3px; background: var(--bg-secondary);
@@ -206,7 +194,6 @@
     font-weight: 500; border: 0.5px solid var(--border-md);
   }
 
-  /* Chart card */
   .chart-card {
     background: var(--bg-primary); border: 0.5px solid var(--border);
     border-radius: var(--radius-lg); padding: 1.25rem;
@@ -233,7 +220,11 @@
   .auth-switch { text-align: center; font-size: 13px; color: var(--text-secondary); margin-top: .75rem; }
   .link { color: var(--text-info); cursor: pointer; text-decoration: underline; }
 
-  /* Buttons */
+  /* Loading spinner */
+  .spinner-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; flex-direction: column; gap: 1rem; color: var(--text-secondary); font-size: 14px; }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--amber); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
   .btn {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 8px 16px; border-radius: var(--radius-md);
@@ -246,8 +237,8 @@
   .btn-primary:hover { background: var(--amber-dark); border-color: var(--amber-dark); }
   .btn-full { width: 100%; justify-content: center; }
   .btn-danger { color: var(--text-danger); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-  /* Modal */
   .modal-bg {
     position: fixed; inset: 0; background: rgba(0,0,0,.45);
     display: flex; align-items: center; justify-content: center; z-index: 100; padding: 1rem;
@@ -261,12 +252,10 @@
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .btn-row { display: flex; gap: 8px; margin-top: 1.25rem; justify-content: flex-end; }
 
-  /* Empty state */
   .empty-state { text-align: center; padding: 4rem 1rem; color: var(--text-secondary); }
   .empty-state i { font-size: 44px; color: var(--border-md); display: block; margin-bottom: .75rem; }
   .empty-state p { margin-bottom: .25rem; }
 
-  /* Scrollbar */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--border-md); border-radius: 3px; }
@@ -279,14 +268,22 @@
     .metrics-grid { grid-template-columns: 1fr 1fr; }
   }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div id="root"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
-// ---- Utilities ----
+// =============================================================
+// ✅ SUPABASE KONFIGURATION – hier deine Zugangsdaten eintragen
+// =============================================================
+const SUPABASE_URL = 'https://DEIN-PROJEKT.supabase.co'; // ← anpassen
+const SUPABASE_KEY = 'DEIN-ANON-KEY';                     // ← anpassen
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// =============================================================
+// Utilities
+// =============================================================
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
@@ -304,15 +301,16 @@ function h(tag, attrs, ...children) {
 }
 function icon(name) { return h('i', { class: `ti ti-${name}`, 'aria-hidden': 'true' }); }
 
-
-// ---- App State ----
+// =============================================================
+// App State
+// =============================================================
 let S = {
-  view: Object.keys(store.users).length ? 'login' : 'register',
-  user: null,
+  view: 'loading',   // 'loading' | 'login' | 'register' | 'dashboard'
+  user: null,        // Supabase User-Objekt
   plants: [],
   selected: null,
   tab: 'day',
-  chartUnit: 'kwh', // NEW: 'kwh' or 'eur'
+  chartUnit: 'kwh',
   modal: false,
   editPlant: null,
   weather: null,
@@ -323,52 +321,17 @@ let S = {
   monthChart: null,
   liveTimer: null,
   weatherTimer: null,
+  saving: false,     // verhindert Doppelklick beim Speichern
 };
 
-// ---- Supabase Setup ----
-const SUPABASE_URL = 'https://DEIN-PROJEKT.supabase.co';  // ← anpassen
-const SUPABASE_KEY = 'DEIN-ANON-KEY';                      // ← anpassen
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// =============================================================
+// Supabase Auth – Daten aus DB laden
+// =============================================================
 
-// ---- Auth ----
-async function doAuth(isLogin) {
-  const email = $('a-email').value.trim().toLowerCase();
-  const pw    = $('a-pw').value;
-  const errEl = $('a-err');
-  if (!email || !pw) { errEl.textContent = 'Bitte alle Felder ausfüllen.'; return; }
-
-  let result;
-  if (isLogin) {
-    result = await sb.auth.signInWithPassword({ email, password: pw });
-  } else {
-    if (pw.length < 6) { errEl.textContent = 'Passwort zu kurz (mind. 6 Zeichen).'; return; }
-    result = await sb.auth.signUp({ email, password: pw });
-  }
-
-  if (result.error) { errEl.textContent = result.error.message; return; }
-
-  S.user = result.data.user.email;
-  S.view = 'dashboard';
-  await loadUserPlants();
-  render();
-  if (S.selected) loadPlant(S.selected);
-}
-
-async function loadUserPlants() {
-  const { data, error } = await sb
-    .from('plants')
-    .select('*')
-    .order('id');
-  if (!error) {
-    // Spaltennamen von snake_case → camelCase mappen
-    S.plants = data.map(mapPlant);
-    S.selected = S.plants[0] || null;
-  }
-}
-
+// Rohdaten aus DB in App-Objekt umwandeln (snake_case → camelCase)
 function mapPlant(row) {
   return {
-    _dbId:      row.id,        // Datenbank-PK für Updates/Deletes
+    _dbId:      row.id,
     id:         row.id,
     name:       row.name,
     address:    row.address,
@@ -379,7 +342,65 @@ function mapPlant(row) {
   };
 }
 
-// ---- CRUD Anlagen ----
+// Alle Anlagen des eingeloggten Users laden
+async function loadUserPlants() {
+  const { data, error } = await sb
+    .from('plants')
+    .select('*')
+    .order('id');
+  if (error) { console.error('Ladefehler:', error.message); return; }
+  S.plants   = (data || []).map(mapPlant);
+  S.selected = S.plants[0] || null;
+}
+
+// Login oder Registrierung
+async function doAuth(isLogin) {
+  const email = $('a-email').value.trim().toLowerCase();
+  const pw    = $('a-pw').value;
+  const errEl = $('a-err');
+  errEl.textContent = '';
+
+  if (!email || !pw) { errEl.textContent = 'Bitte alle Felder ausfüllen.'; return; }
+  if (!/\S+@\S+\.\S+/.test(email)) { errEl.textContent = 'Bitte eine gültige E-Mail eingeben.'; return; }
+  if (!isLogin && pw.length < 6) { errEl.textContent = 'Passwort zu kurz (mind. 6 Zeichen).'; return; }
+
+  // Button deaktivieren während Anfrage läuft
+  const btn = $('auth-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '…'; }
+
+  let result;
+  if (isLogin) {
+    result = await sb.auth.signInWithPassword({ email, password: pw });
+  } else {
+    result = await sb.auth.signUp({ email, password: pw });
+  }
+
+  if (result.error) {
+    // Supabase-Fehlermeldungen auf Deutsch übersetzen
+    const msg = result.error.message;
+    if (msg.includes('Invalid login')) errEl.textContent = 'E-Mail oder Passwort falsch.';
+    else if (msg.includes('already registered')) errEl.textContent = 'Diese E-Mail ist bereits registriert.';
+    else errEl.textContent = msg;
+    if (btn) { btn.disabled = false; btn.textContent = isLogin ? 'Anmelden' : 'Registrieren'; }
+    return;
+  }
+
+  // Bei Registrierung: Bestätigungsmail-Hinweis (falls E-Mail-Bestätigung aktiviert)
+  if (!isLogin && !result.data.session) {
+    errEl.style.color = 'var(--text-success)';
+    errEl.textContent = 'Bitte bestätige deine E-Mail-Adresse, dann kannst du dich anmelden.';
+    if (btn) { btn.disabled = false; btn.textContent = 'Registrieren'; }
+    return;
+  }
+
+  S.user = result.data.user;
+  S.view = 'dashboard';
+  await loadUserPlants();
+  render();
+  if (S.selected) loadPlant(S.selected);
+}
+
+// Anlage speichern (neu oder bearbeiten)
 async function savePlant(ep, formData) {
   const payload = {
     name:        formData.name,
@@ -392,14 +413,14 @@ async function savePlant(ep, formData) {
   };
 
   if (ep) {
-    // Update
+    // Update bestehende Anlage
     const { error } = await sb.from('plants').update(payload).eq('id', ep._dbId);
-    if (error) { alert('Fehler: ' + error.message); return false; }
+    if (error) { alert('Fehler beim Speichern: ' + error.message); return false; }
     Object.assign(ep, mapPlant({ ...payload, id: ep._dbId }));
   } else {
-    // Insert
+    // Neue Anlage einfügen
     const { data, error } = await sb.from('plants').insert(payload).select().single();
-    if (error) { alert('Fehler: ' + error.message); return false; }
+    if (error) { alert('Fehler beim Speichern: ' + error.message); return false; }
     const np = mapPlant(data);
     S.plants.push(np);
     S.selected = np;
@@ -407,9 +428,10 @@ async function savePlant(ep, formData) {
   return true;
 }
 
+// Anlage löschen
 async function deletePlant(ep) {
   const { error } = await sb.from('plants').delete().eq('id', ep._dbId);
-  if (error) { alert('Fehler: ' + error.message); return false; }
+  if (error) { alert('Fehler beim Löschen: ' + error.message); return false; }
   S.plants = S.plants.filter(x => x !== ep);
   if (S.selected === ep) S.selected = S.plants[0] || null;
   return true;
@@ -418,12 +440,16 @@ async function deletePlant(ep) {
 // Logout
 async function doLogout() {
   await sb.auth.signOut();
-  clearInterval(S.liveTimer); clearInterval(S.weatherTimer);
+  clearInterval(S.liveTimer);
+  clearInterval(S.weatherTimer);
   S.view = 'login'; S.user = null; S.plants = []; S.selected = null;
+  S.weather = null; S.liveKw = 0;
   render();
 }
 
-// ---- Solar Physics ----
+// =============================================================
+// Solar-Physik (unverändert)
+// =============================================================
 function sunFraction(hour) {
   if (hour < 5 || hour > 21) return 0;
   const peak = 12.5, w = 7;
@@ -446,13 +472,13 @@ function calcRevenue(kwh, plant) {
   const rate = plant.tariffType === 'market' ? S.marketPrice : (plant.tariff || 0);
   return kwh * rate;
 }
-
-// NEW: helper – convert array of kWh values to € for chart display
 function kwhToEur(data, plant) {
   return data.map(v => v === null ? null : +calcRevenue(v, plant).toFixed(4));
 }
 
-// ---- Weather Simulation ----
+// =============================================================
+// Wetter-Simulation (unverändert)
+// =============================================================
 function simulateWeather(address) {
   const mo = new Date().getMonth();
   const cloudBase = [75, 70, 60, 52, 45, 38, 32, 35, 48, 62, 74, 78][mo];
@@ -467,7 +493,9 @@ function simulateWeather(address) {
   return { city, cloud, temp, icon: icons[iconIdx], wind, humidity };
 }
 
-// ---- Chart helpers ----
+// =============================================================
+// Chart-Helpers (unverändert)
+// =============================================================
 function destroyChart(c) { if (c) try { c.destroy(); } catch (e) {} }
 
 function buildDayChart(plant) {
@@ -487,13 +515,10 @@ function buildDayChart(plant) {
   const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const gridCol = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
   const tickCol = isDark ? '#a8a69e' : '#5f5e5a';
-
-  // NEW: unit toggle for day chart (kW → €/h conversion)
   const isEur = S.chartUnit === 'eur';
   const rate = plant.tariffType === 'market' ? S.marketPrice : (plant.tariff || 0);
-  const pastDisplay   = isEur ? past.map(v  => v  === null ? null : +(v  * rate).toFixed(4)) : past;
+  const pastDisplay   = isEur ? past.map(v   => v === null ? null : +(v * rate).toFixed(4)) : past;
   const futureDisplay = isEur ? future.map(v => v === null ? null : +(v * rate).toFixed(4)) : future;
-
   return new Chart(canvas, {
     type: 'line',
     data: {
@@ -508,7 +533,6 @@ function buildDayChart(plant) {
       plugins: { legend: { display: false } },
       scales: {
         x: { ticks: { maxRotation: 0, font: { size: 10 }, color: tickCol, maxTicksLimit: 9 }, grid: { display: false } },
-        // NEW: unit-aware y-axis label
         y: { beginAtZero: true, ticks: { font: { size: 10 }, color: tickCol, callback: v => isEur ? `${v.toFixed(3)} €/h` : `${v} kW` }, grid: { color: gridCol } }
       }
     }
@@ -530,11 +554,8 @@ function buildWeekChart(plant) {
   const colors = days.map((_, i) => i < today - 1 ? '#EF9F27' : i === today - 1 ? '#BA7517' : 'rgba(239,159,39,0.28)');
   const gridCol = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
   const tickCol = isDark ? '#a8a69e' : '#5f5e5a';
-
-  // NEW: unit toggle
   const isEur = S.chartUnit === 'eur';
   const displayData = isEur ? kwhsRaw.map(v => +calcRevenue(v, plant).toFixed(2)) : kwhsRaw;
-
   return new Chart(canvas, {
     type: 'bar',
     data: { labels: days, datasets: [{ label: isEur ? '€' : 'kWh', data: displayData, backgroundColor: colors, borderRadius: 4, borderSkipped: false }] },
@@ -543,7 +564,6 @@ function buildWeekChart(plant) {
       plugins: { legend: { display: false } },
       scales: {
         x: { grid: { display: false }, ticks: { font: { size: 11 }, color: tickCol } },
-        // NEW: unit-aware y-axis label
         y: { beginAtZero: true, ticks: { font: { size: 10 }, color: tickCol, callback: v => isEur ? `${v.toFixed(2)} €` : `${v} kWh` }, grid: { color: gridCol } }
       }
     }
@@ -567,12 +587,9 @@ function buildMonthChart(plant) {
   const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const gridCol = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
   const tickCol = isDark ? '#a8a69e' : '#5f5e5a';
-
-  // NEW: unit toggle
   const isEur = S.chartUnit === 'eur';
   const pastDisplay = isEur ? kwhToEur(pastRaw, plant) : pastRaw;
   const foreDisplay = isEur ? kwhToEur(foreRaw, plant) : foreRaw;
-
   return new Chart(canvas, {
     type: 'bar',
     data: {
@@ -587,7 +604,6 @@ function buildMonthChart(plant) {
       plugins: { legend: { display: false } },
       scales: {
         x: { grid: { display: false }, ticks: { font: { size: 9 }, color: tickCol, autoSkip: false, maxRotation: 0 } },
-        // NEW: unit-aware y-axis label
         y: { beginAtZero: true, ticks: { font: { size: 10 }, color: tickCol, callback: v => isEur ? `${v.toFixed(2)} €` : `${v} kWh` }, grid: { color: gridCol } }
       }
     }
@@ -606,7 +622,9 @@ function rebuildChart() {
   }, 60);
 }
 
-// ---- Live update – now runs every second (NEW) ----
+// =============================================================
+// Live-Update (jede Sekunde)
+// =============================================================
 function liveUpdate() {
   const p = S.selected;
   if (!p || S.view !== 'dashboard') return;
@@ -617,17 +635,13 @@ function liveUpdate() {
   S.liveKw = kw;
   const kwh = dailyKwh(p.kwp, cloud, hr);
   const rate = p.tariffType === 'market' ? S.marketPrice : (p.tariff || 0);
-
-  // NEW: earnings per minute and per hour based on current power
   const eurPerHour = kw * rate;
   const eurPerMin  = eurPerHour / 60;
-
-  // Update metric tiles (units are rendered as static DOM nodes; only the value changes)
-  const elKw = $('live-kw');     if (elKw)     elKw.firstChild.textContent = kw.toFixed(2);
-  const elKwh = $('live-kwh');   if (elKwh)    elKwh.firstChild.textContent = kwh.toFixed(1);
-  const elEur = $('live-eur');   if (elEur)    elEur.firstChild.textContent = calcRevenue(kwh, p).toFixed(2);
-  const elMin = $('live-eur-min'); if (elMin)  elMin.firstChild.textContent = eurPerMin.toFixed(4);
-  const elH   = $('live-eur-h');   if (elH)    elH.firstChild.textContent  = eurPerHour.toFixed(4);
+  const elKw  = $('live-kw');      if (elKw)  elKw.firstChild.textContent  = kw.toFixed(2);
+  const elKwh = $('live-kwh');     if (elKwh) elKwh.firstChild.textContent = kwh.toFixed(1);
+  const elEur = $('live-eur');     if (elEur) elEur.firstChild.textContent = calcRevenue(kwh, p).toFixed(2);
+  const elMin = $('live-eur-min'); if (elMin) elMin.firstChild.textContent = eurPerMin.toFixed(4);
+  const elH   = $('live-eur-h');   if (elH)   elH.firstChild.textContent  = eurPerHour.toFixed(4);
 }
 
 function loadPlant(plant) {
@@ -638,8 +652,7 @@ function loadPlant(plant) {
   S.liveKw = 0;
   render();
   liveUpdate();
-  // NEW: update every second for live power
-  S.liveTimer = setInterval(liveUpdate, 1000);
+  S.liveTimer    = setInterval(liveUpdate, 1000);
   S.weatherTimer = setInterval(() => {
     S.weather = simulateWeather(plant.address);
     S.marketPrice = +(0.075 + Math.random() * 0.028).toFixed(4);
@@ -647,7 +660,22 @@ function loadPlant(plant) {
   }, 600000);
 }
 
-// ---- Auth render ----
+// =============================================================
+// Render: Loading-Screen
+// =============================================================
+function renderLoading() {
+  $('root').innerHTML = '';
+  $('root').appendChild(
+    h('div', { class: 'spinner-wrap' },
+      h('div', { class: 'spinner' }),
+      h('span', {}, 'Verbindung wird hergestellt …')
+    )
+  );
+}
+
+// =============================================================
+// Render: Auth (Login / Registrierung)
+// =============================================================
 function renderAuth() {
   const isLogin = S.view === 'login';
   const wrap = h('div', { class: 'auth-wrap' },
@@ -664,12 +692,13 @@ function renderAuth() {
       ),
       h('div', { class: 'field' },
         h('label', {}, 'Passwort'),
-        h('input', { type: 'password', id: 'a-pw', placeholder: isLogin ? 'Passwort eingeben' : 'Mind. 6 Zeichen',
+        h('input', { type: 'password', id: 'a-pw',
+          placeholder: isLogin ? 'Passwort eingeben' : 'Mind. 6 Zeichen',
           onKeydown: e => { if (e.key === 'Enter') doAuth(isLogin); }
         })
       ),
       h('div', { id: 'a-err', class: 'err' }, ''),
-      h('button', { class: 'btn btn-primary btn-full', style: { marginTop: '.25rem' }, onClick: () => doAuth(isLogin) },
+      h('button', { id: 'auth-btn', class: 'btn btn-primary btn-full', style: { marginTop: '.25rem' }, onClick: () => doAuth(isLogin) },
         isLogin ? 'Anmelden' : 'Registrieren'
       ),
       h('div', { class: 'auth-switch' },
@@ -684,34 +713,9 @@ function renderAuth() {
   $('root').appendChild(wrap);
 }
 
-function doAuth(isLogin) {
-  const email = $('a-email').value.trim().toLowerCase();
-  const pw = $('a-pw').value;
-  const errEl = $('a-err');
-  if (!email || !pw) { errEl.textContent = 'Bitte alle Felder ausfüllen.'; return; }
-  if (!/\S+@\S+\.\S+/.test(email)) { errEl.textContent = 'Bitte eine gültige E-Mail eingeben.'; return; }
-  if (isLogin) {
-    if (!store.users[email] || store.users[email].pw !== btoa(pw)) {
-      errEl.textContent = 'E-Mail oder Passwort falsch.'; return;
-    }
-  } else {
-    if (pw.length < 6) { errEl.textContent = 'Passwort zu kurz (mind. 6 Zeichen).'; return; }
-    store.users[email] = { pw: btoa(pw) };
-    if (!store.plantIdCounter[email]) store.plantIdCounter[email] = 0; // NEW: init counter
-    persist();
-  }
-  if (!store.plants[email]) store.plants[email] = [];
-  // NEW: ensure counter exists for existing accounts
-  if (store.plantIdCounter[email] == null) store.plantIdCounter[email] = store.plants[email].length;
-  S.user = email;
-  S.plants = store.plants[email];
-  S.selected = S.plants[0] || null;
-  S.view = 'dashboard';
-  render();
-  if (S.selected) loadPlant(S.selected);
-}
-
-// ---- Dashboard render ----
+// =============================================================
+// Render: Dashboard
+// =============================================================
 function renderDashboard() {
   const p = S.selected;
   const w = S.weather;
@@ -719,11 +723,10 @@ function renderDashboard() {
   const now = new Date();
   const hr = now.getHours() + now.getMinutes() / 60;
 
-  const kwh_done  = p ? dailyKwh(p.kwp, cloud, hr) : 0;
-  const kwh_full  = p ? dailyKwh(p.kwp, cloud)      : 0;
+  const kwh_done    = p ? dailyKwh(p.kwp, cloud, hr) : 0;
+  const kwh_full    = p ? dailyKwh(p.kwp, cloud)      : 0;
   const kwh_rem_day = Math.max(0, kwh_full - kwh_done);
 
-  // NEW: week "already done" (Mon → yesterday + today so far)
   const todayDow = now.getDay() || 7;
   const weekDone = p ? (() => {
     let s = kwh_done;
@@ -737,25 +740,23 @@ function renderDashboard() {
   })()) : 0;
   const kwh_week_total = weekDone + kwh_rem_week;
 
-  // NEW: month "already done"
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const daysLeft    = daysInMonth - now.getDate();
+  const daysInMonth     = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft        = daysInMonth - now.getDate();
   const kwh_month_done  = p ? dailyKwh(p.kwp, cloud) * now.getDate() : 0;
   const kwh_rem_month   = p ? dailyKwh(p.kwp, cloud) * daysLeft       : 0;
   const kwh_month_total = kwh_month_done + kwh_rem_month;
 
-  // Sun arc SVG
+  // Sonnen-Bogen SVG
   const fraction = Math.min(1, Math.max(0, (hr - 5) / 16));
   const cx = 110, cy = 90, r = 70;
-  const startX = cx - r;
   const arcRad = fraction * Math.PI;
   const sunX = +(cx + r * Math.cos(Math.PI - arcRad)).toFixed(1);
   const sunY = +(cy - r * Math.sin(Math.PI - arcRad)).toFixed(1);
-  const endX = +(cx + r * Math.cos(Math.PI - arcRad)).toFixed(1);
-  const endY = +(cy - r * Math.sin(Math.PI - arcRad)).toFixed(1);
+  const startX = cx - r;
+  const endX = sunX, endY = sunY;
   const largeArc = fraction > 0.5 ? 1 : 0;
 
-  const arcSvg = h('svg', { width: '220', height: '95', viewBox: '0 0 220 95', 'aria-label': `Sonnenstand: ${Math.round(fraction * 100)}%`, style: { flexShrink: '0' } },
+  const arcSvg = h('svg', { width: '220', height: '95', viewBox: '0 0 220 95', style: { flexShrink: '0' } },
     h('path', { d: 'M 40 90 A 70 70 0 0 1 180 90', fill: 'none', stroke: 'rgba(128,128,128,0.2)', 'stroke-width': '2' }),
     fraction > 0.01 ? h('path', {
       d: `M ${startX} ${cy} A ${r} ${r} 0 ${largeArc} 1 ${endX} ${endY}`,
@@ -779,7 +780,7 @@ function renderDashboard() {
       icon('solar-panel'),
       h('div', {},
         h('div', { class: 'sidebar-logo-name' }, 'SolarTrack'),
-        h('div', { class: 'sidebar-user' }, S.user)
+        h('div', { class: 'sidebar-user' }, S.user?.email || '')
       )
     ),
     h('div', { class: 'sidebar-section' }, 'Meine Anlagen'),
@@ -788,7 +789,6 @@ function renderDashboard() {
         h('div', { class: `plant-item${pl === p ? ' active' : ''}`, onClick: () => { S.selected = pl; loadPlant(pl); } },
           h('div', { class: 'plant-icon' }, icon('solar-panel')),
           h('div', { class: 'plant-info' },
-            // NEW: show plant ID in sidebar
             h('div', { class: 'plant-name' }, `#${pl.id} ${pl.name}`),
             h('div', { class: 'plant-sub' }, `${pl.kwp} kWp · ${pl.tariffType === 'market' ? 'Marktpreis' : (pl.tariff * 100).toFixed(1) + ' ct'}`)
           )
@@ -799,15 +799,11 @@ function renderDashboard() {
       icon('plus'), 'Anlage hinzufügen'
     ),
     h('div', { class: 'sidebar-spacer' }),
-    h('button', { class: 'logout-btn', onClick: () => {
-      clearInterval(S.liveTimer); clearInterval(S.weatherTimer);
-      S.view = 'login'; S.user = null; S.plants = []; S.selected = null;
-      S.weather = null; S.liveKw = 0;
-      render();
-    } }, icon('logout'), 'Abmelden')
+    // ✅ Logout ruft jetzt doLogout() mit Supabase signOut auf
+    h('button', { class: 'logout-btn', onClick: doLogout }, icon('logout'), 'Abmelden')
   );
 
-  // Main content
+  // Main Content
   let mainContent;
   if (!p) {
     mainContent = h('div', { class: 'main' },
@@ -822,7 +818,6 @@ function renderDashboard() {
     const eurPerHour = S.liveKw * rate;
     const eurPerMin  = eurPerHour / 60;
 
-    // Helper: metric tile where only the numeric span gets updated by liveUpdate()
     function metricTile(label, id, initialVal, unit) {
       const valSpan = h('span', {}, initialVal);
       const unitSpan = h('span', { class: 'metric-unit' }, ` ${unit}`);
@@ -834,7 +829,6 @@ function renderDashboard() {
     const topCard = h('div', { class: 'sun-card' },
       h('div', { class: 'sun-card-header' },
         h('div', {},
-          // NEW: plant ID in header
           h('div', { class: 'plant-title' }, `#${p.id} ${p.name}`),
           h('div', { class: 'plant-meta' }, `${p.kwp} kWp · ${p.address} · Ausrichtung: ${p.orient || 'S'}`),
           h('div', { class: 'badge-row' },
@@ -843,32 +837,28 @@ function renderDashboard() {
             w ? h('span', { class: 'badge badge-blue' }, `${w.icon} ${w.temp}°C · ${w.city}`) : null
           )
         ),
-        h('button', { class: 'btn', onClick: () => { S.modal = true; S.editPlant = p; render(); } },
-          icon('edit'), ' Bearbeiten'
-        )
+        h('button', { class: 'btn', onClick: () => { S.modal = true; S.editPlant = p; render(); } }, icon('edit'), ' Bearbeiten')
       ),
       h('div', { class: 'arc-inner' },
         arcSvg,
-        // NEW: 6 metrics (3×2 grid): added €/min and €/h
         h('div', { class: 'metrics-grid' },
-          metricTile('Aktuelle Leistung',    'live-kw',      S.liveKw.toFixed(2),                  'kW'),
-          metricTile('Heute erzeugt',        'live-kwh',     kwh_done.toFixed(1),                  'kWh'),
-          metricTile('Heutige Einnahmen',    'live-eur',     calcRevenue(kwh_done, p).toFixed(2),  '€'),
-          metricTile('Sonneneinstrahlung',   null,           `${Math.round((1 - cloud / 100) * 100)}`, '%'),
-          metricTile('Einnahmen / Minute',   'live-eur-min', eurPerMin.toFixed(4),                 '€/min'),
-          metricTile('Einnahmen / Stunde',   'live-eur-h',   eurPerHour.toFixed(4),                '€/h')
+          metricTile('Aktuelle Leistung',  'live-kw',      S.liveKw.toFixed(2),               'kW'),
+          metricTile('Heute erzeugt',      'live-kwh',     kwh_done.toFixed(1),                'kWh'),
+          metricTile('Heutige Einnahmen',  'live-eur',     calcRevenue(kwh_done, p).toFixed(2),'€'),
+          metricTile('Sonneneinstrahlung', null,           `${Math.round((1 - cloud / 100) * 100)}`, '%'),
+          metricTile('Einnahmen / Minute', 'live-eur-min', eurPerMin.toFixed(4),               '€/min'),
+          metricTile('Einnahmen / Stunde', 'live-eur-h',   eurPerHour.toFixed(4),              '€/h')
         )
       )
     );
 
     const weatherRow = w ? h('div', { class: 'weather-row' },
-      h('div', { class: 'weath-item' }, icon('cloud'), h('span', {}, 'Bewölkung: '), h('span', { class: 'weath-val' }, `${w.cloud} %`)),
-      h('div', { class: 'weath-item' }, icon('wind'),  h('span', {}, 'Wind: '),      h('span', { class: 'weath-val' }, `${w.wind} km/h`)),
-      h('div', { class: 'weath-item' }, icon('droplet'),h('span', {}, 'Luftfeuchte: '), h('span', { class: 'weath-val' }, `${w.humidity} %`)),
-      h('div', { class: 'weath-item' }, icon('map-pin'),h('span', {}, 'Datenquelle: '), h('span', { class: 'weath-val' }, 'DWD-Simulation'))
+      h('div', { class: 'weath-item' }, icon('cloud'),   h('span', {}, 'Bewölkung: '),   h('span', { class: 'weath-val' }, `${w.cloud} %`)),
+      h('div', { class: 'weath-item' }, icon('wind'),    h('span', {}, 'Wind: '),         h('span', { class: 'weath-val' }, `${w.wind} km/h`)),
+      h('div', { class: 'weath-item' }, icon('droplet'), h('span', {}, 'Luftfeuchte: '),  h('span', { class: 'weath-val' }, `${w.humidity} %`)),
+      h('div', { class: 'weath-item' }, icon('map-pin'), h('span', {}, 'Datenquelle: '),  h('span', { class: 'weath-val' }, 'DWD-Simulation'))
     ) : null;
 
-    // NEW: forecast cards show "bereits erzeugt" + voraussichtliche + Gesamtprognose
     const forecastRow = h('div', { class: 'forecast-row' },
       h('div', { class: 'forecast-card' },
         h('div', { class: 'fc-period' }, icon('sun'), 'Heute'),
@@ -909,17 +899,13 @@ function renderDashboard() {
       month: `Monatsübersicht – Tagesertrag ${unitSuffix}`
     };
 
-    // NEW: tab row with kWh/€ toggle
     const tabRow = h('div', { class: 'tab-row' },
       h('div', { class: 'tabs' },
         ...['day', 'week', 'month'].map(t =>
-          h('button', { class: `tab${S.tab === t ? ' active' : ''}`, onClick: () => { S.tab = t; render(); rebuildChart(); } },
-            tabLabels[t]
-          )
+          h('button', { class: `tab${S.tab === t ? ' active' : ''}`, onClick: () => { S.tab = t; render(); rebuildChart(); } }, tabLabels[t])
         )
       ),
       h('div', { class: 'tab-controls' },
-        // NEW: unit toggle buttons
         h('div', { class: 'chart-unit-toggle' },
           h('button', { class: `unit-btn${S.chartUnit === 'kwh' ? ' active' : ''}`, onClick: () => { S.chartUnit = 'kwh'; render(); rebuildChart(); } }, 'kWh'),
           h('button', { class: `unit-btn${S.chartUnit === 'eur' ? ' active' : ''}`, onClick: () => { S.chartUnit = 'eur'; render(); rebuildChart(); } }, '€')
@@ -940,7 +926,7 @@ function renderDashboard() {
         )
       ),
       h('div', { style: { position: 'relative', height: '230px' } },
-        h('canvas', { id: 'chart-canvas', role: 'img', 'aria-label': `${chartTitles[S.tab]} für ${p.name}` }, `${chartTitles[S.tab]}`)
+        h('canvas', { id: 'chart-canvas' })
       )
     );
 
@@ -951,13 +937,12 @@ function renderDashboard() {
   $('root').innerHTML = '';
   $('root').appendChild(appEl);
 
-  // Modal
+  // ✅ Modal – speichert/löscht jetzt über Supabase
   if (S.modal) {
     const ep = S.editPlant;
     const modal = h('div', { class: 'modal-bg', onClick: e => { if (e.target === e.currentTarget) { S.modal = false; render(); } } },
       h('div', { class: 'modal' },
         h('div', { class: 'modal-title' },
-          // NEW: show ID in edit modal title
           ep ? `Anlage #${ep.id} bearbeiten` : 'Neue Solaranlage',
           h('button', { class: 'btn', style: { padding: '4px 10px', fontSize: '12px' }, onClick: () => { S.modal = false; render(); } }, icon('x'))
         ),
@@ -989,8 +974,8 @@ function renderDashboard() {
             const fr = $('m-fix-row');
             if (fr) fr.style.display = e.target.value === 'fix' ? 'block' : 'none';
           } },
-            h('option', { value: 'fix', ...(!ep || ep.tariffType === 'fix' ? { selected: '' } : {}) }, 'Festvergütung (ct/kWh)'),
-            h('option', { value: 'market', ...(ep?.tariffType === 'market' ? { selected: '' } : {}) }, 'Marktpreis (EPEX SPOT, aktuell)')
+            h('option', { value: 'fix',    ...(!ep || ep.tariffType === 'fix'    ? { selected: '' } : {}) }, 'Festvergütung (ct/kWh)'),
+            h('option', { value: 'market', ...(ep?.tariffType === 'market'       ? { selected: '' } : {}) }, 'Marktpreis (EPEX SPOT, aktuell)')
           )
         ),
         h('div', { id: 'm-fix-row', class: 'field', style: { display: ep?.tariffType === 'market' ? 'none' : 'block' } },
@@ -998,39 +983,35 @@ function renderDashboard() {
           h('input', { type: 'number', id: 'm-tariff', placeholder: 'z.B. 8.20', step: '0.01', min: '0', value: ep ? (ep.tariff * 100).toFixed(2) : '8.20' })
         ),
         h('div', { class: 'btn-row' },
-          ep ? h('button', { class: 'btn btn-danger', style: { marginRight: 'auto' }, onClick: () => {
-            S.plants = S.plants.filter(x => x !== ep);
-            if (S.selected === ep) S.selected = S.plants[0] || null;
-            store.plants[S.user] = S.plants;
-            persist();
-            S.modal = false;
-            render();
-            if (S.selected) loadPlant(S.selected);
+          // ✅ Löschen über Supabase
+          ep ? h('button', { class: 'btn btn-danger', style: { marginRight: 'auto' }, onClick: async () => {
+            if (!confirm(`Anlage "${ep.name}" wirklich löschen?`)) return;
+            const ok = await deletePlant(ep);
+            if (ok) { S.modal = false; render(); if (S.selected) loadPlant(S.selected); }
           } }, icon('trash'), ' Löschen') : null,
           h('button', { class: 'btn', onClick: () => { S.modal = false; render(); } }, 'Abbrechen'),
-          h('button', { class: 'btn btn-primary', onClick: () => {
+          // ✅ Speichern über Supabase
+          h('button', { id: 'save-btn', class: 'btn btn-primary', onClick: async () => {
+            const saveBtn = $('save-btn');
+            if (S.saving) return;
+            S.saving = true;
+            if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '…'; }
             const name   = $('m-name').value.trim();
             const addr   = $('m-addr').value.trim();
             const kwp    = parseFloat($('m-kwp').value);
             const orient = $('m-orient').value;
             const ttype  = $('m-ttype').value;
             const tariff = ttype === 'fix' ? parseFloat($('m-tariff').value || '8.2') / 100 : 0;
-            if (!name || !addr || !kwp || kwp <= 0) { alert('Bitte Name, Adresse und kWp ausfüllen.'); return; }
-            if (ep) {
-              Object.assign(ep, { name, address: addr, kwp, orient, tariffType: ttype, tariff });
-            } else {
-              // NEW: auto-increment ID starting at 1
-              store.plantIdCounter[S.user] = (store.plantIdCounter[S.user] || 0) + 1;
-              const newId = store.plantIdCounter[S.user];
-              const np = { id: newId, name, address: addr, kwp, orient, tariffType: ttype, tariff };
-              S.plants.push(np);
-              S.selected = np;
+            if (!name || !addr || !kwp || kwp <= 0) {
+              alert('Bitte Name, Adresse und kWp ausfüllen.');
+              S.saving = false;
+              if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Speichern'; }
+              return;
             }
-            store.plants[S.user] = S.plants;
-            persist();
-            S.modal = false;
-            render();
-            loadPlant(S.selected);
+            const ok = await savePlant(ep, { name, addr, kwp, orient, ttype, tariff });
+            S.saving = false;
+            if (ok) { S.modal = false; render(); loadPlant(S.selected); }
+            else if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Speichern'; }
           } }, 'Speichern')
         )
       )
@@ -1041,12 +1022,43 @@ function renderDashboard() {
   rebuildChart();
 }
 
-// ---- Boot ----
+// =============================================================
+// Render-Dispatcher
+// =============================================================
 function render() {
-  if (S.view === 'dashboard') renderDashboard();
+  if (S.view === 'loading')   renderLoading();
+  else if (S.view === 'dashboard') renderDashboard();
   else renderAuth();
 }
-render();
+
+// =============================================================
+// ✅ Boot – Supabase Session prüfen (bleibt eingeloggt nach Reload)
+// =============================================================
+(async () => {
+  render(); // Zeige sofort den Ladespinner
+
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    // User ist noch eingeloggt (JWT noch gültig)
+    S.user = session.user;
+    S.view = 'dashboard';
+    await loadUserPlants();
+    render();
+    if (S.selected) loadPlant(S.selected);
+  } else {
+    S.view = 'login';
+    render();
+  }
+
+  // Auth-State-Änderungen abonnieren (z.B. Token-Refresh, Logout in anderem Tab)
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') {
+      clearInterval(S.liveTimer); clearInterval(S.weatherTimer);
+      S.user = null; S.plants = []; S.selected = null; S.view = 'login';
+      render();
+    }
+  });
+})();
 </script>
 </body>
 </html>
