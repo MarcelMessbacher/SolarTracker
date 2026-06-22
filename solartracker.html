@@ -279,6 +279,7 @@
     .metrics-grid { grid-template-columns: 1fr 1fr; }
   }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div id="root"></div>
@@ -303,14 +304,6 @@ function h(tag, attrs, ...children) {
 }
 function icon(name) { return h('i', { class: `ti ti-${name}`, 'aria-hidden': 'true' }); }
 
-// ---- Persistence (localStorage) ----
-let store = {};
-try { store = JSON.parse(localStorage.getItem('solartrack_v2') || '{}'); } catch (e) {}
-if (!store.users) store.users = {};
-if (!store.plants) store.plants = {};
-// NEW: auto-increment counter for plant IDs (per user, starting at 1)
-if (!store.plantIdCounter) store.plantIdCounter = {};
-const persist = () => { try { localStorage.setItem('solartrack_v2', JSON.stringify(store)); } catch (e) {} };
 
 // ---- App State ----
 let S = {
@@ -331,6 +324,104 @@ let S = {
   liveTimer: null,
   weatherTimer: null,
 };
+
+// ---- Supabase Setup ----
+const SUPABASE_URL = 'https://DEIN-PROJEKT.supabase.co';  // ← anpassen
+const SUPABASE_KEY = 'DEIN-ANON-KEY';                      // ← anpassen
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ---- Auth ----
+async function doAuth(isLogin) {
+  const email = $('a-email').value.trim().toLowerCase();
+  const pw    = $('a-pw').value;
+  const errEl = $('a-err');
+  if (!email || !pw) { errEl.textContent = 'Bitte alle Felder ausfüllen.'; return; }
+
+  let result;
+  if (isLogin) {
+    result = await sb.auth.signInWithPassword({ email, password: pw });
+  } else {
+    if (pw.length < 6) { errEl.textContent = 'Passwort zu kurz (mind. 6 Zeichen).'; return; }
+    result = await sb.auth.signUp({ email, password: pw });
+  }
+
+  if (result.error) { errEl.textContent = result.error.message; return; }
+
+  S.user = result.data.user.email;
+  S.view = 'dashboard';
+  await loadUserPlants();
+  render();
+  if (S.selected) loadPlant(S.selected);
+}
+
+async function loadUserPlants() {
+  const { data, error } = await sb
+    .from('plants')
+    .select('*')
+    .order('id');
+  if (!error) {
+    // Spaltennamen von snake_case → camelCase mappen
+    S.plants = data.map(mapPlant);
+    S.selected = S.plants[0] || null;
+  }
+}
+
+function mapPlant(row) {
+  return {
+    _dbId:      row.id,        // Datenbank-PK für Updates/Deletes
+    id:         row.id,
+    name:       row.name,
+    address:    row.address,
+    kwp:        parseFloat(row.kwp),
+    orient:     row.orientation,
+    tariffType: row.tariff_type,
+    tariff:     parseFloat(row.tariff_rate),
+  };
+}
+
+// ---- CRUD Anlagen ----
+async function savePlant(ep, formData) {
+  const payload = {
+    name:        formData.name,
+    address:     formData.addr,
+    kwp:         formData.kwp,
+    orientation: formData.orient,
+    tariff_type: formData.ttype,
+    tariff_rate: formData.tariff,
+    updated_at:  new Date().toISOString(),
+  };
+
+  if (ep) {
+    // Update
+    const { error } = await sb.from('plants').update(payload).eq('id', ep._dbId);
+    if (error) { alert('Fehler: ' + error.message); return false; }
+    Object.assign(ep, mapPlant({ ...payload, id: ep._dbId }));
+  } else {
+    // Insert
+    const { data, error } = await sb.from('plants').insert(payload).select().single();
+    if (error) { alert('Fehler: ' + error.message); return false; }
+    const np = mapPlant(data);
+    S.plants.push(np);
+    S.selected = np;
+  }
+  return true;
+}
+
+async function deletePlant(ep) {
+  const { error } = await sb.from('plants').delete().eq('id', ep._dbId);
+  if (error) { alert('Fehler: ' + error.message); return false; }
+  S.plants = S.plants.filter(x => x !== ep);
+  if (S.selected === ep) S.selected = S.plants[0] || null;
+  return true;
+}
+
+// Logout
+async function doLogout() {
+  await sb.auth.signOut();
+  clearInterval(S.liveTimer); clearInterval(S.weatherTimer);
+  S.view = 'login'; S.user = null; S.plants = []; S.selected = null;
+  render();
+}
 
 // ---- Solar Physics ----
 function sunFraction(hour) {
