@@ -300,6 +300,16 @@ function h(tag, attrs, ...children) {
   return el;
 }
 function icon(name) { return h('i', { class: `ti ti-${name}`, 'aria-hidden': 'true' }); }
+// =============================================================
+// Deutsches Zahlenformat
+// =============================================================
+function fmtNum(val, decimals = 2) {
+  if (val === null || val === undefined || isNaN(val)) return '–';
+  return Number(val).toLocaleString('de-DE', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
 
 // =============================================================
 // App State
@@ -331,14 +341,18 @@ let S = {
 // Rohdaten aus DB in App-Objekt umwandeln (snake_case → camelCase)
 function mapPlant(row) {
   return {
-    _dbId:      row.id,
-    id:         row.id,
-    name:       row.name,
-    address:    row.address,
-    kwp:        parseFloat(row.kwp),
-    orient:     row.orientation,
-    tariffType: row.tariff_type,
-    tariff:     parseFloat(row.tariff_rate),
+    _dbId:        row.id,
+    id:           row.id,
+    name:         row.name,
+    street:       row.street       || '',
+    zip:          row.zip          || '',
+    city:         row.city         || '',
+    address:      `${row.street || ''}, ${row.zip || ''} ${row.city || ''}`.trim(),
+    kwp:          parseFloat(row.kwp),
+    orient:       row.orientation,
+    tariffType:   row.tariff_type,
+    tariff:       parseFloat(row.tariff_rate),
+    commissionDate: row.commission_date || null, // 'YYYY-MM-DD'
   };
 }
 
@@ -403,13 +417,16 @@ async function doAuth(isLogin) {
 // Anlage speichern (neu oder bearbeiten)
 async function savePlant(ep, formData) {
   const payload = {
-    name:        formData.name,
-    address:     formData.addr,
-    kwp:         formData.kwp,
-    orientation: formData.orient,
-    tariff_type: formData.ttype,
-    tariff_rate: formData.tariff,
-    updated_at:  new Date().toISOString(),
+    name:            formData.name,
+    street:          formData.street,
+    zip:             formData.zip,
+    city:            formData.city,
+    kwp:             formData.kwp,
+    orientation:     formData.orient,
+    tariff_type:     formData.ttype,
+    tariff_rate:     formData.tariff,
+    commission_date: formData.commissionDate || null,
+    updated_at:      new Date().toISOString(),
   };
 
   if (ep) {
@@ -479,8 +496,9 @@ function kwhToEur(data, plant) {
 // =============================================================
 // Wetter-Simulation (unverändert)
 // =============================================================
-function simulateWeather(address) {
-  const mo = new Date().getMonth();
+function simulateWeather(address, forDate = null) {
+  const d   = forDate ? new Date(forDate) : new Date();
+  const mo  = d.getMonth();
   const cloudBase = [75, 70, 60, 52, 45, 38, 32, 35, 48, 62, 74, 78][mo];
   const cloud = Math.round(Math.max(5, Math.min(95, cloudBase + (Math.random() - 0.5) * 30)));
   const tempBase = [-1, 1, 5, 11, 16, 20, 22, 21, 17, 11, 5, 1][mo];
@@ -491,6 +509,38 @@ function simulateWeather(address) {
   const humidity = Math.round(40 + cloud * 0.45);
   const city = address.split(/[,\s]+/).filter(Boolean).pop() || address;
   return { city, cloud, temp, icon: icons[iconIdx], wind, humidity };
+}
+
+// Historische Tageserträge vom Inbetriebnahmedatum bis heute berechnen
+function calcHistoricKwh(plant) {
+  if (!plant.commissionDate) return null;
+  const start = new Date(plant.commissionDate);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (start > today) return null;
+
+  let totalKwh = 0;
+  const days   = [];
+  const cur    = new Date(start);
+
+  while (cur <= today) {
+    const mo    = cur.getMonth();
+    const cloudBase = [75, 70, 60, 52, 45, 38, 32, 35, 48, 62, 74, 78][mo];
+    const cloud = Math.round(Math.max(5, Math.min(95, cloudBase + (Math.random() - 0.5) * 25)));
+    const kwh   = dailyKwh(plant.kwp, cloud);
+    totalKwh   += kwh;
+    days.push({ date: cur.toISOString().slice(0, 10), kwh: +kwh.toFixed(2), cloud });
+    cur.setDate(cur.getDate() + 1);
+  }
+
+  const dayCount = days.length;
+  return {
+    totalKwh:    +totalKwh.toFixed(1),
+    totalEur:    +calcRevenue(totalKwh, plant).toFixed(2),
+    dayCount,
+    avgDailyKwh: +(totalKwh / dayCount).toFixed(2),
+    days,        // Array für Chart-Darstellung
+  };
 }
 
 // =============================================================
@@ -637,11 +687,11 @@ function liveUpdate() {
   const rate = p.tariffType === 'market' ? S.marketPrice : (p.tariff || 0);
   const eurPerHour = kw * rate;
   const eurPerMin  = eurPerHour / 60;
-  const elKw  = $('live-kw');      if (elKw)  elKw.firstChild.textContent  = kw.toFixed(2);
-  const elKwh = $('live-kwh');     if (elKwh) elKwh.firstChild.textContent = kwh.toFixed(1);
-  const elEur = $('live-eur');     if (elEur) elEur.firstChild.textContent = calcRevenue(kwh, p).toFixed(2);
-  const elMin = $('live-eur-min'); if (elMin) elMin.firstChild.textContent = eurPerMin.toFixed(4);
-  const elH   = $('live-eur-h');   if (elH)   elH.firstChild.textContent  = eurPerHour.toFixed(4);
+  const elKw  = $('live-kw');      if (elKw)  elKw.firstChild.textContent  = fmtNum(kw, 2);
+  const elKwh = $('live-kwh');     if (elKwh) elKwh.firstChild.textContent = fmtNum(kwh, 1);
+  const elEur = $('live-eur');     if (elEur) elEur.firstChild.textContent = fmtNum(calcRevenue(kwh, p), 2);
+  const elMin = $('live-eur-min'); if (elMin) elMin.firstChild.textContent = fmtNum(eurPerMin, 4);
+  const elH   = $('live-eur-h');   if (elH)   elH.firstChild.textContent  = fmtNum(eurPerHour, 4);
 }
 
 function loadPlant(plant) {
@@ -842,12 +892,12 @@ function renderDashboard() {
       h('div', { class: 'arc-inner' },
         arcSvg,
         h('div', { class: 'metrics-grid' },
-          metricTile('Aktuelle Leistung',  'live-kw',      S.liveKw.toFixed(2),               'kW'),
-          metricTile('Heute erzeugt',      'live-kwh',     kwh_done.toFixed(1),                'kWh'),
-          metricTile('Heutige Einnahmen',  'live-eur',     calcRevenue(kwh_done, p).toFixed(2),'€'),
-          metricTile('Sonneneinstrahlung', null,           `${Math.round((1 - cloud / 100) * 100)}`, '%'),
-          metricTile('Einnahmen / Minute', 'live-eur-min', eurPerMin.toFixed(4),               '€/min'),
-          metricTile('Einnahmen / Stunde', 'live-eur-h',   eurPerHour.toFixed(4),              '€/h')
+          metricTile('Aktuelle Leistung',  'live-kw',      fmtNum(S.liveKw, 2),                        'kW'),
+          metricTile('Heute erzeugt',      'live-kwh',     fmtNum(kwh_done, 1),                        'kWh'),
+          metricTile('Heutige Einnahmen',  'live-eur',     fmtNum(calcRevenue(kwh_done, p), 2),        '€'),
+          metricTile('Sonneneinstrahlung', null,           `${Math.round((1 - cloud / 100) * 100)}`,   '%'),
+          metricTile('Einnahmen / Minute', 'live-eur-min', fmtNum(eurPerMin, 4),                       '€/min'),
+          metricTile('Einnahmen / Stunde', 'live-eur-h',   fmtNum(eurPerHour, 4),                      '€/h')
         )
       )
     );
@@ -859,32 +909,61 @@ function renderDashboard() {
       h('div', { class: 'weath-item' }, icon('map-pin'), h('span', {}, 'Datenquelle: '),  h('span', { class: 'weath-val' }, 'DWD-Simulation'))
     ) : null;
 
+    // Historische Gesamtauswertung (ab Inbetriebnahmedatum)
+    const historic = calcHistoricKwh(p);
+
     const forecastRow = h('div', { class: 'forecast-row' },
       h('div', { class: 'forecast-card' },
         h('div', { class: 'fc-period' }, icon('sun'), 'Heute'),
-        h('div', { class: 'fc-done' }, `Bisher: ${kwh_done.toFixed(1)} kWh · ${calcRevenue(kwh_done, p).toFixed(2)} €`),
-        h('div', { class: 'fc-kwh' }, `${kwh_rem_day.toFixed(1)} kWh`),
-        h('div', { class: 'fc-eur' }, `≈ ${calcRevenue(kwh_rem_day, p).toFixed(2)} € noch erwartet`),
-        h('div', { class: 'fc-total' }, `Gesamt heute: ~${kwh_full.toFixed(1)} kWh · ${calcRevenue(kwh_full, p).toFixed(2)} €`),
+        h('div', { class: 'fc-done' }, `Bisher: ${fmtNum(kwh_done, 1)} kWh · ${fmtNum(calcRevenue(kwh_done, p), 2)} €`),
+        h('div', { class: 'fc-kwh' }, `${fmtNum(kwh_rem_day, 1)} kWh`),
+        h('div', { class: 'fc-eur' }, `≈ ${fmtNum(calcRevenue(kwh_rem_day, p), 2)} € noch erwartet`),
+        h('div', { class: 'fc-total' }, `Gesamt heute: ~${fmtNum(kwh_full, 1)} kWh · ${fmtNum(calcRevenue(kwh_full, p), 2)} €`),
         h('div', { class: 'fc-bar' }, h('div', { class: 'fc-fill', style: { width: `${Math.round(fraction * 100)}%` } }))
       ),
       h('div', { class: 'forecast-card' },
         h('div', { class: 'fc-period' }, icon('calendar-week'), 'Laufende Woche'),
-        h('div', { class: 'fc-done' }, `Bisher: ${weekDone.toFixed(1)} kWh · ${calcRevenue(weekDone, p).toFixed(2)} €`),
-        h('div', { class: 'fc-kwh' }, `${kwh_rem_week.toFixed(1)} kWh`),
-        h('div', { class: 'fc-eur' }, `≈ ${calcRevenue(kwh_rem_week, p).toFixed(2)} € noch erwartet`),
-        h('div', { class: 'fc-total' }, `Gesamt Woche: ~${kwh_week_total.toFixed(1)} kWh · ${calcRevenue(kwh_week_total, p).toFixed(2)} €`),
+        h('div', { class: 'fc-done' }, `Bisher: ${fmtNum(weekDone, 1)} kWh · ${fmtNum(calcRevenue(weekDone, p), 2)} €`),
+        h('div', { class: 'fc-kwh' }, `${fmtNum(kwh_rem_week, 1)} kWh`),
+        h('div', { class: 'fc-eur' }, `≈ ${fmtNum(calcRevenue(kwh_rem_week, p), 2)} € noch erwartet`),
+        h('div', { class: 'fc-total' }, `Gesamt Woche: ~${fmtNum(kwh_week_total, 1)} kWh · ${fmtNum(calcRevenue(kwh_week_total, p), 2)} €`),
         h('div', { class: 'fc-bar' }, h('div', { class: 'fc-fill', style: { width: `${Math.round((todayDow - 1) / 7 * 100)}%` } }))
       ),
       h('div', { class: 'forecast-card' },
         h('div', { class: 'fc-period' }, icon('calendar'), 'Laufender Monat'),
-        h('div', { class: 'fc-done' }, `Bisher: ${kwh_month_done.toFixed(1)} kWh · ${calcRevenue(kwh_month_done, p).toFixed(2)} €`),
-        h('div', { class: 'fc-kwh' }, `${kwh_rem_month.toFixed(1)} kWh`),
-        h('div', { class: 'fc-eur' }, `≈ ${calcRevenue(kwh_rem_month, p).toFixed(2)} € noch erwartet`),
-        h('div', { class: 'fc-total' }, `Gesamt Monat: ~${kwh_month_total.toFixed(1)} kWh · ${calcRevenue(kwh_month_total, p).toFixed(2)} €`),
+        h('div', { class: 'fc-done' }, `Bisher: ${fmtNum(kwh_month_done, 1)} kWh · ${fmtNum(calcRevenue(kwh_month_done, p), 2)} €`),
+        h('div', { class: 'fc-kwh' }, `${fmtNum(kwh_rem_month, 1)} kWh`),
+        h('div', { class: 'fc-eur' }, `≈ ${fmtNum(calcRevenue(kwh_rem_month, p), 2)} € noch erwartet`),
+        h('div', { class: 'fc-total' }, `Gesamt Monat: ~${fmtNum(kwh_month_total, 1)} kWh · ${fmtNum(calcRevenue(kwh_month_total, p), 2)} €`),
         h('div', { class: 'fc-bar' }, h('div', { class: 'fc-fill', style: { width: `${Math.round(now.getDate() / daysInMonth * 100)}%` } }))
       )
     );
+
+    // Historische Karte (nur anzeigen wenn Inbetriebnahmedatum gesetzt)
+    const historicCard = historic ? h('div', { class: 'forecast-row', style: { gridTemplateColumns: '1fr' } },
+      h('div', { class: 'forecast-card', style: { borderLeft: '3px solid var(--amber)' } },
+        h('div', { class: 'fc-period' }, icon('history'),
+          `Gesamtertrag seit Inbetriebnahme (${new Date(p.commissionDate).toLocaleDateString('de-DE')})`),
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '10px', marginTop: '8px' } },
+          h('div', { class: 'metric' },
+            h('div', { class: 'metric-label' }, 'Gesamtertrag'),
+            h('div', { class: 'metric-val' }, fmtNum(historic.totalKwh, 1), h('span', { class: 'metric-unit' }, ' kWh'))
+          ),
+          h('div', { class: 'metric' },
+            h('div', { class: 'metric-label' }, 'Gesamteinnahmen'),
+            h('div', { class: 'metric-val' }, fmtNum(historic.totalEur, 2), h('span', { class: 'metric-unit' }, ' €'))
+          ),
+          h('div', { class: 'metric' },
+            h('div', { class: 'metric-label' }, 'Betriebstage'),
+            h('div', { class: 'metric-val' }, historic.dayCount, h('span', { class: 'metric-unit' }, ' Tage'))
+          ),
+          h('div', { class: 'metric' },
+            h('div', { class: 'metric-label' }, 'Ø Tagesertrag'),
+            h('div', { class: 'metric-val' }, fmtNum(historic.avgDailyKwh, 2), h('span', { class: 'metric-unit' }, ' kWh'))
+          )
+        )
+      )
+    ) : null;
 
     const tabLabels = { day: 'Heute', week: 'Woche', month: 'Monat' };
     const legendsByTab = {
@@ -930,7 +1009,7 @@ function renderDashboard() {
       )
     );
 
-    mainContent = h('div', { class: 'main' }, topCard, weatherRow, forecastRow, tabRow, chartCard);
+    mainContent = h('div', { class: 'main' }, topCard, weatherRow, forecastRow, historicCard, tabRow, chartCard);
   }
 
   const appEl = h('div', { class: 'app' }, sidebar, mainContent);
@@ -951,8 +1030,25 @@ function renderDashboard() {
           h('input', { type: 'text', id: 'm-name', placeholder: 'z.B. Dach Südseite', value: ep?.name || '' })
         ),
         h('div', { class: 'field' },
-          h('label', {}, 'Adresse / PLZ Ort'),
-          h('input', { type: 'text', id: 'm-addr', placeholder: 'z.B. 79110 Freiburg im Breisgau', value: ep?.address || '' })
+          h('label', {}, 'Straße und Hausnummer'),
+          h('input', { type: 'text', id: 'm-street', placeholder: 'z.B. Musterstraße 12', value: ep?.street || '' })
+        ),
+        h('div', { class: 'row2' },
+          h('div', { class: 'field' },
+            h('label', {}, 'PLZ'),
+            h('input', { type: 'text', id: 'm-zip', placeholder: 'z.B. 79110', maxlength: '5', value: ep?.zip || '' })
+          ),
+          h('div', { class: 'field' },
+            h('label', {}, 'Ort'),
+            h('input', { type: 'text', id: 'm-city', placeholder: 'z.B. Freiburg im Breisgau', value: ep?.city || '' })
+          )
+        ),
+        h('div', { class: 'field' },
+          h('label', {}, 'Inbetriebnahmedatum'),
+          h('input', { type: 'date', id: 'm-commission',
+            max: new Date().toISOString().slice(0, 10),
+            value: ep?.commissionDate || ''
+          })
         ),
         h('div', { class: 'row2' },
           h('div', { class: 'field' },
@@ -996,19 +1092,22 @@ function renderDashboard() {
             if (S.saving) return;
             S.saving = true;
             if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '…'; }
-            const name   = $('m-name').value.trim();
-            const addr   = $('m-addr').value.trim();
-            const kwp    = parseFloat($('m-kwp').value);
-            const orient = $('m-orient').value;
-            const ttype  = $('m-ttype').value;
-            const tariff = ttype === 'fix' ? parseFloat($('m-tariff').value || '8.2') / 100 : 0;
-            if (!name || !addr || !kwp || kwp <= 0) {
-              alert('Bitte Name, Adresse und kWp ausfüllen.');
+            const name           = $('m-name').value.trim();
+            const street         = $('m-street').value.trim();
+            const zip            = $('m-zip').value.trim();
+            const city           = $('m-city').value.trim();
+            const kwp            = parseFloat($('m-kwp').value);
+            const orient         = $('m-orient').value;
+            const ttype          = $('m-ttype').value;
+            const tariff         = ttype === 'fix' ? parseFloat($('m-tariff').value || '8.2') / 100 : 0;
+            const commissionDate = $('m-commission').value || null;
+            if (!name || !street || !zip || !city || !kwp || kwp <= 0) {
+              alert('Bitte Name, Adresse (Straße, PLZ, Ort) und kWp ausfüllen.');
               S.saving = false;
               if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Speichern'; }
               return;
             }
-            const ok = await savePlant(ep, { name, addr, kwp, orient, ttype, tariff });
+            const ok = await savePlant(ep, { name, street, zip, city, kwp, orient, ttype, tariff, commissionDate });
             S.saving = false;
             if (ok) { S.modal = false; render(); loadPlant(S.selected); }
             else if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Speichern'; }
