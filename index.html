@@ -1134,30 +1134,35 @@ function render() {
 // =============================================================
 // ✅ Boot – Supabase Session prüfen (bleibt eingeloggt nach Reload)
 // =============================================================
+// NEU:
 (async () => {
   render(); // Zeige sofort den Ladespinner
 
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) {
-    // User ist noch eingeloggt (JWT noch gültig)
-    S.user = session.user;
-    S.view = 'dashboard';
-    await loadUserPlants();
-    render();
-    if (S.selected) loadPlant(S.selected);
-  } else {
-    S.view = 'login';
-    render();
-  }
-
-  // Auth-State-Änderungen abonnieren (z.B. Token-Refresh, Logout in anderem Tab)
-  sb.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_OUT') {
+  // Auth-State-Listener ZUERST registrieren, fängt auch den initialen Session-Restore ab
+  sb.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+      if (session && S.view !== 'dashboard') {
+        S.user = session.user;
+        S.view = 'dashboard';
+        await loadUserPlants();
+        render();
+        if (S.selected) loadPlant(S.selected);
+      }
+    } else if (event === 'SIGNED_OUT') {
       clearInterval(S.liveTimer); clearInterval(S.weatherTimer);
       S.user = null; S.plants = []; S.selected = null; S.view = 'login';
+      S.weather = null; S.liveKw = 0;
       render();
     }
   });
+
+  // Fallback: falls kein Event kommt (z.B. keine Session vorhanden)
+  setTimeout(() => {
+    if (S.view === 'loading') {
+      S.view = 'login';
+      render();
+    }
+  }, 3000);
 })();
 </script>
 </body>
