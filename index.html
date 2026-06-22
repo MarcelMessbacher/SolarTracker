@@ -332,6 +332,7 @@ let S = {
   liveTimer: null,
   weatherTimer: null,
   saving: false,     // verhindert Doppelklick beim Speichern
+  historyYear: new Date().getFullYear(),
 };
 
 // =============================================================
@@ -661,15 +662,95 @@ function buildMonthChart(plant) {
   });
 }
 
+function buildHistoryChart(plant) {
+  const canvas = $('chart-canvas');
+  if (!canvas) return null;
+  destroyChart(S.liveChart); destroyChart(S.weekChart); destroyChart(S.monthChart);
+  S.liveChart = S.weekChart = S.monthChart = null;
+
+  if (!plant.commissionDate) return null;
+
+  const year     = S.historyYear || new Date().getFullYear();
+  const start    = new Date(plant.commissionDate);
+  const today    = new Date();
+  const isEur    = S.chartUnit === 'eur';
+  const months   = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+  const values   = [];
+  const colors   = [];
+
+  for (let mo = 0; mo < 12; mo++) {
+    const firstDay = new Date(year, mo, 1);
+    const lastDay  = new Date(year, mo + 1, 0);
+
+    // Monat liegt vor Inbetriebnahme oder in der Zukunft
+    if (lastDay < start || firstDay > today) {
+      values.push(null);
+      colors.push('rgba(239,159,39,0.18)');
+      continue;
+    }
+
+    // Tage im Monat iterieren
+    let monthKwh = 0;
+    const cur = new Date(Math.max(firstDay, start));
+    const end = new Date(Math.min(lastDay, today));
+    while (cur <= end) {
+      const cloudBase = [75,70,60,52,45,38,32,35,48,62,74,78][cur.getMonth()];
+      const cloud = Math.round(Math.max(5, Math.min(95, cloudBase + (Math.random()-0.5)*25)));
+      monthKwh += dailyKwh(plant.kwp, cloud);
+      cur.setDate(cur.getDate() + 1);
+    }
+
+    const val = isEur ? +calcRevenue(monthKwh, plant).toFixed(2) : +monthKwh.toFixed(1);
+    values.push(val);
+    // Laufender Monat etwas heller
+    const isCurrentMonth = firstDay.getFullYear() === today.getFullYear() && firstDay.getMonth() === today.getMonth();
+    colors.push(isCurrentMonth ? 'rgba(239,159,39,0.55)' : '#EF9F27');
+  }
+
+  const isDark  = matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridCol = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const tickCol = isDark ? '#a8a69e' : '#5f5e5a';
+
+  return new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [{
+        label: isEur ? '€' : 'kWh',
+        data: values,
+        backgroundColor: colors,
+        borderRadius: 4,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ctx.raw === null ? 'Kein Betrieb' : isEur ? `${fmtNum(ctx.raw, 2)} €` : `${fmtNum(ctx.raw, 1)} kWh`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 }, color: tickCol } },
+        y: { beginAtZero: true, ticks: { font: { size: 10 }, color: tickCol, callback: v => isEur ? `${v} €` : `${v} kWh` }, grid: { color: gridCol } }
+      }
+    }
+  });
+}
+
 function rebuildChart() {
   const p = S.selected;
   if (!p) return;
   destroyChart(S.liveChart); destroyChart(S.weekChart); destroyChart(S.monthChart);
   S.liveChart = S.weekChart = S.monthChart = null;
   setTimeout(() => {
-    if (S.tab === 'day') S.liveChart = buildDayChart(p);
-    else if (S.tab === 'week') S.weekChart = buildWeekChart(p);
-    else S.monthChart = buildMonthChart(p);
+    if (S.tab === 'day')         S.liveChart  = buildDayChart(p);
+    else if (S.tab === 'week')   S.weekChart  = buildWeekChart(p);
+    else if (S.tab === 'month')  S.monthChart = buildMonthChart(p);
+    else if (S.tab === 'history') S.liveChart = buildHistoryChart(p);
   }, 60);
 }
 
@@ -966,26 +1047,41 @@ function renderDashboard() {
       )
     ) : null;
 
-    const tabLabels = { day: 'Heute', week: 'Woche', month: 'Monat' };
+	const tabLabels = { day: 'Heute', week: 'Woche', month: 'Monat', history: 'Verlauf' };
     const legendsByTab = {
-      day:   [['#EF9F27', 'Erzeugt'], ['rgba(136,135,128,0.5)', 'Prognose']],
-      week:  [['#EF9F27', 'Vergangene Tage'], ['rgba(239,159,39,0.3)', 'Prognose']],
-      month: [['#EF9F27', 'Erzeugt'], ['rgba(239,159,39,0.3)', 'Prognose']]
-    };
-    const unitSuffix = S.chartUnit === 'eur' ? '(€)' : '(kWh)';
-    const chartTitles = {
-      day:   S.chartUnit === 'eur' ? 'Tagesverlauf – Leistung (€/h)' : 'Tagesverlauf – Leistung (kW)',
-      week:  `Wochenübersicht – Tagesertrag ${unitSuffix}`,
-      month: `Monatsübersicht – Tagesertrag ${unitSuffix}`
-    };
+	  day:   [['#EF9F27', 'Erzeugt'], ['rgba(136,135,128,0.5)', 'Prognose']],
+	  week:  [['#EF9F27', 'Vergangene Tage'], ['rgba(239,159,39,0.3)', 'Prognose']],
+	  month: [['#EF9F27', 'Erzeugt'], ['rgba(239,159,39,0.3)', 'Prognose']],
+	  history: [['#EF9F27', 'Monatsertrag']]
+	};
+	const unitSuffix = S.chartUnit === 'eur' ? '(€)' : '(kWh)';
+	const chartTitles = {
+	  day:   S.chartUnit === 'eur' ? 'Tagesverlauf – Leistung (€/h)' : 'Tagesverlauf – Leistung (kW)',
+	  week:  `Wochenübersicht – Tagesertrag ${unitSuffix}`,
+	  month: `Monatsübersicht – Tagesertrag ${unitSuffix}`,
+	  history: `Monatsverlauf seit Inbetriebnahme ${unitSuffix}`
+	};
+
+    const commYear = p.commissionDate ? new Date(p.commissionDate).getFullYear() : null;
+    const curYear  = new Date().getFullYear();
+    const availYears = commYear ? Array.from({ length: curYear - commYear + 1 }, (_, i) => commYear + i) : [curYear];
+    if (!S.historyYear || !availYears.includes(S.historyYear)) S.historyYear = curYear;
 
     const tabRow = h('div', { class: 'tab-row' },
       h('div', { class: 'tabs' },
-        ...['day', 'week', 'month'].map(t =>
+        ...['day', 'week', 'month', 'history'].map(t =>
           h('button', { class: `tab${S.tab === t ? ' active' : ''}`, onClick: () => { S.tab = t; render(); rebuildChart(); } }, tabLabels[t])
         )
       ),
       h('div', { class: 'tab-controls' },
+        S.tab === 'history' ? h('select', {
+          style: { width: 'auto', padding: '5px 10px', fontSize: '13px' },
+          onChange: e => { S.historyYear = parseInt(e.target.value); rebuildChart(); }
+        },
+          ...availYears.map(y =>
+            h('option', { value: String(y), ...(S.historyYear === y ? { selected: '' } : {}) }, String(y))
+          )
+        ) : null,
         h('div', { class: 'chart-unit-toggle' },
           h('button', { class: `unit-btn${S.chartUnit === 'kwh' ? ' active' : ''}`, onClick: () => { S.chartUnit = 'kwh'; render(); rebuildChart(); } }, 'kWh'),
           h('button', { class: `unit-btn${S.chartUnit === 'eur' ? ' active' : ''}`, onClick: () => { S.chartUnit = 'eur'; render(); rebuildChart(); } }, '€')
