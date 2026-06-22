@@ -295,7 +295,7 @@ function h(tag, attrs, ...children) {
   }
   for (const c of children.flat()) {
     if (c == null || c === false) continue;
-    el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+	el.appendChild((typeof c === 'string' || typeof c === 'number') ? document.createTextNode(String(c)) : c);
   }
   return el;
 }
@@ -411,7 +411,7 @@ async function doAuth(isLogin) {
   S.view = 'dashboard';
   await loadUserPlants();
   render();
-  if (S.selected) loadPlant(S.selected);
+  if (S.selected) loadPlant(S.selected, true);
 }
 
 // Anlage speichern (neu oder bearbeiten)
@@ -695,13 +695,13 @@ function liveUpdate() {
   const elH   = $('live-eur-h');   if (elH)   elH.firstChild.textContent  = fmtNum(eurPerHour, 4);
 }
 
-function loadPlant(plant) {
+function loadPlant(plant, skipRender = false) {
   clearInterval(S.liveTimer);
   clearInterval(S.weatherTimer);
   S.weather = simulateWeather(plant.address);
   S.marketPrice = +(0.075 + Math.random() * 0.028).toFixed(4);
   S.liveKw = 0;
-  render();
+  if (!skipRender) render();
   liveUpdate();
   S.liveTimer    = setInterval(liveUpdate, 1000);
   S.weatherTimer = setInterval(() => {
@@ -1084,7 +1084,7 @@ function renderDashboard() {
           ep ? h('button', { class: 'btn btn-danger', style: { marginRight: 'auto' }, onClick: async () => {
             if (!confirm(`Anlage "${ep.name}" wirklich löschen?`)) return;
             const ok = await deletePlant(ep);
-            if (ok) { S.modal = false; render(); if (S.selected) loadPlant(S.selected); }
+            if (ok) { S.modal = false; clearInterval(S.liveTimer); clearInterval(S.weatherTimer); render(); if (S.selected) loadPlant(S.selected, true); }
           } }, icon('trash'), ' Löschen') : null,
           h('button', { class: 'btn', onClick: () => { S.modal = false; render(); } }, 'Abbrechen'),
           // ✅ Speichern über Supabase
@@ -1115,7 +1115,7 @@ function renderDashboard() {
               clearInterval(S.liveTimer);
               clearInterval(S.weatherTimer);
               render();
-              if (S.selected) loadPlant(S.selected);
+              if (S.selected) loadPlant(S.selected, true);
             } else if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Speichern'; }
           } }, 'Speichern')
         )
@@ -1144,14 +1144,14 @@ function render() {
   render(); // Zeige sofort den Ladespinner
 
   // Auth-State-Listener ZUERST registrieren, fängt auch den initialen Session-Restore ab
-  sb.auth.onAuthStateChange(async (event, session) => {
-    if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
-      if (session && S.view !== 'dashboard' && event !== 'TOKEN_REFRESHED') {
+	sb.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+      if (session && S.view !== 'dashboard') {
         S.user = session.user;
         S.view = 'dashboard';
         await loadUserPlants();
         render();
-        if (S.selected) loadPlant(S.selected);
+        if (S.selected) loadPlant(S.selected, true);
       }
     } else if (event === 'SIGNED_OUT') {
       clearInterval(S.liveTimer); clearInterval(S.weatherTimer);
