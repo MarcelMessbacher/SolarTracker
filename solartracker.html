@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SolarTrack – Solarerträge in Echtzeit</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f5f4;
+    --bg-tertiary: #f0ede8;
+    --bg-info: #e6f1fb;
+    --bg-success: #eaf3de;
+    --bg-warning: #faeeda;
+    --bg-danger: #fcebeb;
+    --text-primary: #1a1a18;
+    --text-secondary: #5f5e5a;
+    --text-info: #185fa5;
+    --text-success: #3b6d11;
+    --text-warning: #854f0b;
+    --text-danger: #a32d2d;
+    --border: rgba(0,0,0,0.12);
+    --border-md: rgba(0,0,0,0.22);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --amber: #EF9F27;
+    --amber-dark: #BA7517;
+    --amber-text: #412402;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1c1c1a;
+      --bg-secondary: #252522;
+      --bg-tertiary: #111110;
+      --bg-info: #042c53;
+      --bg-success: #173404;
+      --bg-warning: #412402;
+      --bg-danger: #501313;
+      --text-primary: #f0ede8;
+      --text-secondary: #a8a69e;
+      --text-info: #85b7eb;
+      --text-success: #97c459;
+      --text-warning: #fac775;
+      --text-danger: #f09595;
+      --border: rgba(255,255,255,0.1);
+      --border-md: rgba(255,255,255,0.2);
+      --amber: #EF9F27;
+      --amber-dark: #FAC775;
+      --amber-text: #412402;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg-tertiary); color: var(--text-primary); font-size: 15px; line-height: 1.5; }
+  button, input, select { font-family: var(--font); font-size: 14px; }
+  input, select {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-md);
+    padding: 8px 12px;
+    width: 100%;
+    outline: none;
+    transition: border-color .15s;
+  }
+  input:focus, select:focus { border-color: var(--amber); }
+  select option { background: var(--bg-primary); }
+
+  .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--bg-primary);
+    border-right: 0.5px solid var(--border);
+    padding: 1.25rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .sidebar-logo { display: flex; align-items: center; gap: 8px; padding-bottom: .75rem; border-bottom: 0.5px solid var(--border); }
+  .sidebar-logo i { font-size: 20px; color: var(--amber); }
+  .sidebar-logo-name { font-size: 15px; font-weight: 600; }
+  .sidebar-user { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+  .sidebar-section { font-size: 11px; font-weight: 600; color: var(--text-secondary); letter-spacing: .06em; text-transform: uppercase; padding: 0 4px; }
+  .plant-list { display: flex; flex-direction: column; gap: 4px; }
+  .plant-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: var(--radius-md); cursor: pointer;
+    border: 0.5px solid transparent; transition: all .15s;
+  }
+  .plant-item:hover { background: var(--bg-secondary); }
+  .plant-item.active { background: var(--bg-secondary); border-color: var(--border-md); }
+  .plant-icon {
+    width: 32px; height: 32px; border-radius: var(--radius-md);
+    background: var(--bg-warning); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .plant-icon i { color: var(--amber-dark); font-size: 16px; }
+  .plant-info { flex: 1; min-width: 0; }
+  .plant-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plant-sub { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+  .sidebar-spacer { flex: 1; }
+  .add-btn {
+    display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+    border-radius: var(--radius-md); cursor: pointer;
+    border: 0.5px dashed var(--border-md); color: var(--text-secondary);
+    font-size: 14px; background: none; width: 100%; transition: all .15s;
+  }
+  .add-btn:hover { background: var(--bg-secondary); color: var(--text-primary); }
+  .logout-btn {
+    display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+    border-radius: var(--radius-md); cursor: pointer;
+    border: 0.5px solid var(--border); color: var(--text-secondary);
+    font-size: 13px; background: none; width: 100%; transition: all .15s;
+  }
+  .logout-btn:hover { background: var(--bg-secondary); color: var(--text-primary); }
+
+  /* Main */
+  .main { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+
+  /* Badges */
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 8px; border-radius: 20px; font-weight: 500; }
+  .badge-green { background: var(--bg-success); color: var(--text-success); }
+  .badge-amber { background: var(--bg-warning); color: var(--text-warning); }
+  .badge-blue { background: var(--bg-info); color: var(--text-info); }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+
+  /* Top card */
+  .sun-card {
+    background: var(--bg-primary); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.25rem;
+  }
+  .sun-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; gap: 1rem; }
+  .plant-title { font-size: 20px; font-weight: 600; }
+  .plant-meta { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+  .badge-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .arc-inner { display: flex; align-items: center; gap: 2rem; }
+  /* NEW: 3-column grid for 6 metrics */
+  .metrics-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; flex: 1; }
+  .metric {
+    background: var(--bg-secondary); border-radius: var(--radius-md);
+    padding: .75rem 1rem;
+  }
+  .metric-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .metric-val { font-size: 20px; font-weight: 600; }
+  .metric-unit { font-size: 13px; color: var(--text-secondary); font-weight: 400; }
+
+  /* Weather row */
+  .weather-row {
+    display: flex; align-items: center; gap: 1.5rem; padding: .75rem 1rem;
+    background: var(--bg-primary); border: 0.5px solid var(--border);
+    border-radius: var(--radius-md); font-size: 13px; flex-wrap: wrap;
+  }
+  .weath-item { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+  .weath-val { color: var(--text-primary); font-weight: 500; }
+
+  /* Forecast cards */
+  .forecast-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .forecast-card {
+    background: var(--bg-primary); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1rem;
+  }
+  .fc-period { font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; display: flex; align-items: center; gap: 5px; }
+  /* NEW: "already produced" row */
+  .fc-done { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; border-bottom: 0.5px solid var(--border); padding-bottom: 4px; }
+  .fc-kwh { font-size: 18px; font-weight: 600; margin-bottom: 2px; }
+  .fc-eur { font-size: 13px; color: var(--text-secondary); }
+  /* NEW: total incl. forecast row */
+  .fc-total { font-size: 11px; color: var(--text-secondary); margin-top: 5px; padding-top: 4px; border-top: 0.5px solid var(--border); }
+  .fc-bar { height: 4px; border-radius: 2px; background: var(--border); margin-top: 8px; }
+  .fc-fill { height: 4px; border-radius: 2px; background: var(--amber); }
+
+  /* Tabs */
+  .tab-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .tabs {
+    display: flex; gap: 3px; background: var(--bg-secondary);
+    padding: 4px; border-radius: var(--radius-md); width: fit-content;
+  }
+  .tab {
+    padding: 6px 16px; border-radius: 6px; font-size: 13px; cursor: pointer;
+    border: none; background: none; color: var(--text-secondary); font-weight: 400; transition: all .15s;
+  }
+  .tab.active {
+    background: var(--bg-primary); color: var(--text-primary);
+    font-weight: 500; border: 0.5px solid var(--border-md);
+  }
+  .tab:hover:not(.active) { color: var(--text-primary); }
+
+  /* NEW: kWh / € unit toggle */
+  .tab-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .chart-unit-toggle {
+    display: flex; gap: 3px; background: var(--bg-secondary);
+    padding: 4px; border-radius: var(--radius-md);
+  }
+  .unit-btn {
+    padding: 5px 14px; border-radius: 5px; font-size: 12px; cursor: pointer;
+    border: none; background: none; color: var(--text-secondary); font-weight: 400; transition: all .15s;
+  }
+  .unit-btn.active {
+    background: var(--bg-primary); color: var(--text-primary);
+    font-weight: 500; border: 0.5px solid var(--border-md);
+  }
+
+  /* Chart card */
+  .chart-card {
+    background: var(--bg-primary); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.25rem;
+  }
+  .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: .5rem; }
+  .chart-title { font-size: 14px; font-weight: 500; }
+  .legend { display: flex; gap: 12px; font-size: 12px; color: var(--text-secondary); }
+  .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+
+  /* Auth */
+  .auth-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1rem; }
+  .auth-panel {
+    background: var(--bg-primary); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 2rem; width: 100%; max-width: 380px;
+  }
+  .auth-logo { text-align: center; margin-bottom: 1.5rem; }
+  .auth-logo i { font-size: 36px; color: var(--amber); }
+  .auth-logo-name { font-size: 20px; font-weight: 600; margin-top: .5rem; }
+  .auth-logo-sub { font-size: 13px; color: var(--text-secondary); margin-top: 3px; }
+  .auth-h2 { font-size: 16px; font-weight: 600; margin-bottom: 1.25rem; }
+  .field { margin-bottom: 1rem; }
+  .field label { font-size: 13px; color: var(--text-secondary); display: block; margin-bottom: 5px; }
+  .err { font-size: 12px; color: var(--text-danger); margin-top: 5px; min-height: 16px; }
+  .auth-switch { text-align: center; font-size: 13px; color: var(--text-secondary); margin-top: .75rem; }
+  .link { color: var(--text-info); cursor: pointer; text-decoration: underline; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: var(--radius-md);
+    border: 0.5px solid var(--border-md); font-size: 13px;
+    cursor: pointer; background: none; color: var(--text-primary);
+    font-weight: 500; transition: all .15s;
+  }
+  .btn:hover { background: var(--bg-secondary); }
+  .btn-primary { background: var(--amber); border-color: var(--amber); color: var(--amber-text); font-weight: 600; }
+  .btn-primary:hover { background: var(--amber-dark); border-color: var(--amber-dark); }
+  .btn-full { width: 100%; justify-content: center; }
+  .btn-danger { color: var(--text-danger); }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: flex; align-items: center; justify-content: center; z-index: 100; padding: 1rem;
+  }
+  .modal {
+    background: var(--bg-primary); border-radius: var(--radius-lg);
+    border: 0.5px solid var(--border); padding: 1.5rem; width: 100%; max-width: 440px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .btn-row { display: flex; gap: 8px; margin-top: 1.25rem; justify-content: flex-end; }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 4rem 1rem; color: var(--text-secondary); }
+  .empty-state i { font-size: 44px; color: var(--border-md); display: block; margin-bottom: .75rem; }
+  .empty-state p { margin-bottom: .25rem; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-md); border-radius: 3px; }
+
+  @media (max-width: 700px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; }
+    .forecast-row { grid-template-columns: 1fr; }
+    .arc-inner { flex-direction: column; }
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ---- Utilities ----
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else el.setAttribute(k, v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return el;
+}
+function icon(name) { return h('i', { class: `ti ti-${name}`, 'aria-hidden': 'true' }); }
+
+// ---- Persistence (localStorage) ----
+let store = {};
+try { store = JSON.parse(localStorage.getItem('solartrack_v2') || '{}'); } catch (e) {}
+if (!store.users) store.users = {};
+if (!store.plants) store.plants = {};
+// NEW: auto-increment counter for plant IDs (per user, starting at 1)
+if (!store.plantIdCounter) store.plantIdCounter = {};
+const persist = () => { try { localStorage.setItem('solartrack_v2', JSON.stringify(store)); } catch (e) {} };
+
+// ---- App State ----
+let S = {
+  view: Object.keys(store.users).length ? 'login' : 'register',
+  user: null,
+  plants: [],
+  selected: null,
+  tab: 'day',
+  chartUnit: 'kwh', // NEW: 'kwh' or 'eur'
+  modal: false,
+  editPlant: null,
+  weather: null,
+  liveKw: 0,
+  marketPrice: 0.089,
+  liveChart: null,
+  weekChart: null,
+  monthChart: null,
+  liveTimer: null,
+  weatherTimer: null,
+};
+
+// ---- Solar Physics ----
+function sunFraction(hour) {
+  if (hour < 5 || hour > 21) return 0;
+  const peak = 12.5, w = 7;
+  return Math.max(0, Math.exp(-Math.pow(hour - peak, 2) / (2 * w * w)));
+}
+function cloudFactor(cloud) { return Math.max(0.05, 1 - (cloud || 0) / 100 * 0.85); }
+function solarKw(kwp, hour, cloud, noise = true) {
+  return kwp * sunFraction(hour) * cloudFactor(cloud) * (noise ? (0.85 + Math.random() * 0.1) : 0.9);
+}
+function dailyKwh(kwp, cloud, upToHour = 21) {
+  let sum = 0;
+  const steps = 80;
+  for (let i = 0; i < steps; i++) {
+    const hr = 5 + (upToHour - 5) * (i / steps);
+    sum += solarKw(kwp, hr, cloud, false) * ((upToHour - 5) / steps);
+  }
+  return Math.max(0, sum);
+}
+function calcRevenue(kwh, plant) {
+  const rate = plant.tariffType === 'market' ? S.marketPrice : (plant.tariff || 0);
+  return kwh * rate;
+}
+
+// NEW: helper – convert array of kWh values to € for chart display
+function kwhToEur(data, plant) {
+  return data.map(v => v === null ? null : +calcRevenue(v, plant).toFixed(4));
+}
+
+// ---- Weather Simulation ----
+function simulateWeather(address) {
+  const mo = new Date().getMonth();
+  const cloudBase = [75, 70, 60, 52, 45, 38, 32, 35, 48, 62, 74, 78][mo];
+  const cloud = Math.round(Math.max(5, Math.min(95, cloudBase + (Math.random() - 0.5) * 30)));
+  const tempBase = [-1, 1, 5, 11, 16, 20, 22, 21, 17, 11, 5, 1][mo];
+  const temp = Math.round(tempBase + (Math.random() - 0.5) * 6);
+  const icons = ['☀️', '🌤️', '⛅', '🌥️', '☁️', '🌧️'];
+  const iconIdx = Math.min(5, Math.floor(cloud / 17));
+  const wind = Math.round(8 + Math.random() * 28);
+  const humidity = Math.round(40 + cloud * 0.45);
+  const city = address.split(/[,\s]+/).filter(Boolean).pop() || address;
+  return { city, cloud, temp, icon: icons[iconIdx], wind, humidity };
+}
+
+// ---- Chart helpers ----
+function destroyChart(c) { if (c) try { c.destroy(); } catch (e) {} }
+
+function buildDayChart(plant) {
+  const canvas = $('chart-canvas');
+  if (!canvas) return null;
+  destroyChart(S.liveChart);
+  const now = new Date();
+  const curH = now.getHours() + now.getMinutes() / 60;
+  const cloud = S.weather?.cloud || 35;
+  const labels = [], past = [], future = [];
+  for (let hh = 5; hh <= 21; hh += 0.5) {
+    labels.push(hh === Math.floor(hh) ? `${Math.floor(hh)}:00` : '');
+    const kw = +solarKw(plant.kwp, hh, cloud, false).toFixed(2);
+    if (hh <= curH) { past.push(kw); future.push(null); }
+    else { past.push(null); future.push(kw); }
+  }
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridCol = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const tickCol = isDark ? '#a8a69e' : '#5f5e5a';
+
+  // NEW: unit toggle for day chart (kW → €/h conversion)
+  const isEur = S.chartUnit === 'eur';
+  const rate = plant.tariffType === 'market' ? S.marketPrice : (plant.tariff || 0);
+  const pastDisplay   = isEur ? past.map(v  => v  === null ? null : +(v  * rate).toFixed(4)) : past;
+  const futureDisplay = isEur ? future.map(v => v === null ? null : +(v * rate).toFixed(4)) : future;
+
+  return new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: isEur ? 'Erzeugt (€/h)' : 'Erzeugt (kW)', data: pastDisplay, borderColor: '#EF9F27', backgroundColor: 'rgba(239,159,39,0.13)', fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2 },
+        { label: isEur ? 'Prognose (€/h)' : 'Prognose (kW)', data: futureDisplay, borderColor: '#888', backgroundColor: 'rgba(136,135,128,0.07)', fill: true, tension: 0.4, pointRadius: 0, borderWidth: 1.5, borderDash: [5, 4] }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { maxRotation: 0, font: { size: 10 }, color: tickCol, maxTicksLimit: 9 }, grid: { display: false } },
+        // NEW: unit-aware y-axis label
+        y: { beginAtZero: true, ticks: { font: { size: 10 }, color: tickCol, callback: v => isEur ? `${v.toFixed(3)} €/h` : `${v} kW` }, grid: { color: gridCol } }
+      }
+    }
+  });
+}
+
+function buildWeekChart(plant) {
+  const canvas = $('chart-canvas');
+  if (!canvas) return null;
+  destroyChart(S.weekChart);
+  const cloud = S.weather?.cloud || 35;
+  const today = new Date().getDay() || 7;
+  const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  const kwhsRaw = days.map(() => {
+    const c = Math.round(cloud * (0.65 + Math.random() * 0.7));
+    return +dailyKwh(plant.kwp, Math.min(95, c)).toFixed(1);
+  });
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const colors = days.map((_, i) => i < today - 1 ? '#EF9F27' : i === today - 1 ? '#BA7517' : 'rgba(239,159,39,0.28)');
+  const gridCol = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const tickCol = isDark ? '#a8a69e' : '#5f5e5a';
+
+  // NEW: unit toggle
+  const isEur = S.chartUnit === 'eur';
+  const displayData = isEur ? kwhsRaw.map(v => +calcRevenue(v, plant).toFixed(2)) : kwhsRaw;
+
+  return new Chart(canvas, {
+    type: 'bar',
+    data: { labels: days, datasets: [{ label: isEur ? '€' : 'kWh', data: displayData, backgroundColor: colors, borderRadius: 4, borderSkipped: false }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 }, color: tickCol } },
+        // NEW: unit-aware y-axis label
+        y: { beginAtZero: true, ticks: { font: { size: 10 }, color: tickCol, callback: v => isEur ? `${v.toFixed(2)} €` : `${v} kWh` }, grid: { color: gridCol } }
+      }
+    }
+  });
+}
+
+function buildMonthChart(plant) {
+  const canvas = $('chart-canvas');
+  if (!canvas) return null;
+  destroyChart(S.monthChart);
+  const cloud = S.weather?.cloud || 35;
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const labels = [], pastRaw = [], foreRaw = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    labels.push(d === 1 || d % 5 === 0 || d === daysInMonth ? `${d}.` : '');
+    const c = Math.round(cloud * (0.5 + Math.random()));
+    if (d <= now.getDate()) { pastRaw.push(+dailyKwh(plant.kwp, Math.min(95, c)).toFixed(1)); foreRaw.push(null); }
+    else { pastRaw.push(null); foreRaw.push(+dailyKwh(plant.kwp, cloud).toFixed(1)); }
+  }
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridCol = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const tickCol = isDark ? '#a8a69e' : '#5f5e5a';
+
+  // NEW: unit toggle
+  const isEur = S.chartUnit === 'eur';
+  const pastDisplay = isEur ? kwhToEur(pastRaw, plant) : pastRaw;
+  const foreDisplay = isEur ? kwhToEur(foreRaw, plant) : foreRaw;
+
+  return new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: isEur ? 'Erzeugt (€)' : 'Erzeugt (kWh)', data: pastDisplay, backgroundColor: '#EF9F27', borderRadius: 2, borderSkipped: false },
+        { label: isEur ? 'Prognose (€)' : 'Prognose (kWh)', data: foreDisplay, backgroundColor: 'rgba(239,159,39,0.28)', borderRadius: 2, borderSkipped: false }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 9 }, color: tickCol, autoSkip: false, maxRotation: 0 } },
+        // NEW: unit-aware y-axis label
+        y: { beginAtZero: true, ticks: { font: { size: 10 }, color: tickCol, callback: v => isEur ? `${v.toFixed(2)} €` : `${v} kWh` }, grid: { color: gridCol } }
+      }
+    }
+  });
+}
+
+function rebuildChart() {
+  const p = S.selected;
+  if (!p) return;
+  destroyChart(S.liveChart); destroyChart(S.weekChart); destroyChart(S.monthChart);
+  S.liveChart = S.weekChart = S.monthChart = null;
+  setTimeout(() => {
+    if (S.tab === 'day') S.liveChart = buildDayChart(p);
+    else if (S.tab === 'week') S.weekChart = buildWeekChart(p);
+    else S.monthChart = buildMonthChart(p);
+  }, 60);
+}
+
+// ---- Live update – now runs every second (NEW) ----
+function liveUpdate() {
+  const p = S.selected;
+  if (!p || S.view !== 'dashboard') return;
+  const now = new Date();
+  const hr = now.getHours() + now.getMinutes() / 60;
+  const cloud = S.weather?.cloud || 35;
+  const kw = solarKw(p.kwp, hr, cloud);
+  S.liveKw = kw;
+  const kwh = dailyKwh(p.kwp, cloud, hr);
+  const rate = p.tariffType === 'market' ? S.marketPrice : (p.tariff || 0);
+
+  // NEW: earnings per minute and per hour based on current power
+  const eurPerHour = kw * rate;
+  const eurPerMin  = eurPerHour / 60;
+
+  // Update metric tiles (units are rendered as static DOM nodes; only the value changes)
+  const elKw = $('live-kw');     if (elKw)     elKw.firstChild.textContent = kw.toFixed(2);
+  const elKwh = $('live-kwh');   if (elKwh)    elKwh.firstChild.textContent = kwh.toFixed(1);
+  const elEur = $('live-eur');   if (elEur)    elEur.firstChild.textContent = calcRevenue(kwh, p).toFixed(2);
+  const elMin = $('live-eur-min'); if (elMin)  elMin.firstChild.textContent = eurPerMin.toFixed(4);
+  const elH   = $('live-eur-h');   if (elH)    elH.firstChild.textContent  = eurPerHour.toFixed(4);
+}
+
+function loadPlant(plant) {
+  clearInterval(S.liveTimer);
+  clearInterval(S.weatherTimer);
+  S.weather = simulateWeather(plant.address);
+  S.marketPrice = +(0.075 + Math.random() * 0.028).toFixed(4);
+  S.liveKw = 0;
+  render();
+  liveUpdate();
+  // NEW: update every second for live power
+  S.liveTimer = setInterval(liveUpdate, 1000);
+  S.weatherTimer = setInterval(() => {
+    S.weather = simulateWeather(plant.address);
+    S.marketPrice = +(0.075 + Math.random() * 0.028).toFixed(4);
+    liveUpdate();
+  }, 600000);
+}
+
+// ---- Auth render ----
+function renderAuth() {
+  const isLogin = S.view === 'login';
+  const wrap = h('div', { class: 'auth-wrap' },
+    h('div', { class: 'auth-panel' },
+      h('div', { class: 'auth-logo' },
+        icon('solar-panel'),
+        h('div', { class: 'auth-logo-name' }, 'SolarTrack'),
+        h('div', { class: 'auth-logo-sub' }, 'Solarerträge in Echtzeit')
+      ),
+      h('h2', { class: 'auth-h2' }, isLogin ? 'Anmelden' : 'Konto erstellen'),
+      h('div', { class: 'field' },
+        h('label', {}, 'E-Mail'),
+        h('input', { type: 'email', id: 'a-email', placeholder: 'name@example.de', autofocus: '' })
+      ),
+      h('div', { class: 'field' },
+        h('label', {}, 'Passwort'),
+        h('input', { type: 'password', id: 'a-pw', placeholder: isLogin ? 'Passwort eingeben' : 'Mind. 6 Zeichen',
+          onKeydown: e => { if (e.key === 'Enter') doAuth(isLogin); }
+        })
+      ),
+      h('div', { id: 'a-err', class: 'err' }, ''),
+      h('button', { class: 'btn btn-primary btn-full', style: { marginTop: '.25rem' }, onClick: () => doAuth(isLogin) },
+        isLogin ? 'Anmelden' : 'Registrieren'
+      ),
+      h('div', { class: 'auth-switch' },
+        isLogin ? 'Noch kein Konto? ' : 'Bereits registriert? ',
+        h('span', { class: 'link', onClick: () => { S.view = isLogin ? 'register' : 'login'; render(); } },
+          isLogin ? 'Registrieren' : 'Anmelden'
+        )
+      )
+    )
+  );
+  $('root').innerHTML = '';
+  $('root').appendChild(wrap);
+}
+
+function doAuth(isLogin) {
+  const email = $('a-email').value.trim().toLowerCase();
+  const pw = $('a-pw').value;
+  const errEl = $('a-err');
+  if (!email || !pw) { errEl.textContent = 'Bitte alle Felder ausfüllen.'; return; }
+  if (!/\S+@\S+\.\S+/.test(email)) { errEl.textContent = 'Bitte eine gültige E-Mail eingeben.'; return; }
+  if (isLogin) {
+    if (!store.users[email] || store.users[email].pw !== btoa(pw)) {
+      errEl.textContent = 'E-Mail oder Passwort falsch.'; return;
+    }
+  } else {
+    if (pw.length < 6) { errEl.textContent = 'Passwort zu kurz (mind. 6 Zeichen).'; return; }
+    store.users[email] = { pw: btoa(pw) };
+    if (!store.plantIdCounter[email]) store.plantIdCounter[email] = 0; // NEW: init counter
+    persist();
+  }
+  if (!store.plants[email]) store.plants[email] = [];
+  // NEW: ensure counter exists for existing accounts
+  if (store.plantIdCounter[email] == null) store.plantIdCounter[email] = store.plants[email].length;
+  S.user = email;
+  S.plants = store.plants[email];
+  S.selected = S.plants[0] || null;
+  S.view = 'dashboard';
+  render();
+  if (S.selected) loadPlant(S.selected);
+}
+
+// ---- Dashboard render ----
+function renderDashboard() {
+  const p = S.selected;
+  const w = S.weather;
+  const cloud = w?.cloud || 35;
+  const now = new Date();
+  const hr = now.getHours() + now.getMinutes() / 60;
+
+  const kwh_done  = p ? dailyKwh(p.kwp, cloud, hr) : 0;
+  const kwh_full  = p ? dailyKwh(p.kwp, cloud)      : 0;
+  const kwh_rem_day = Math.max(0, kwh_full - kwh_done);
+
+  // NEW: week "already done" (Mon → yesterday + today so far)
+  const todayDow = now.getDay() || 7;
+  const weekDone = p ? (() => {
+    let s = kwh_done;
+    for (let d = 1; d < todayDow; d++) s += dailyKwh(p.kwp, Math.round(cloud * (0.7 + Math.random() * 0.6)));
+    return s;
+  })() : 0;
+  const kwh_rem_week = p ? Math.max(0, (() => {
+    let s = 0;
+    for (let d = todayDow; d <= 7; d++) s += dailyKwh(p.kwp, Math.round(cloud * (0.7 + Math.random() * 0.6)));
+    return s - kwh_done;
+  })()) : 0;
+  const kwh_week_total = weekDone + kwh_rem_week;
+
+  // NEW: month "already done"
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft    = daysInMonth - now.getDate();
+  const kwh_month_done  = p ? dailyKwh(p.kwp, cloud) * now.getDate() : 0;
+  const kwh_rem_month   = p ? dailyKwh(p.kwp, cloud) * daysLeft       : 0;
+  const kwh_month_total = kwh_month_done + kwh_rem_month;
+
+  // Sun arc SVG
+  const fraction = Math.min(1, Math.max(0, (hr - 5) / 16));
+  const cx = 110, cy = 90, r = 70;
+  const startX = cx - r;
+  const arcRad = fraction * Math.PI;
+  const sunX = +(cx + r * Math.cos(Math.PI - arcRad)).toFixed(1);
+  const sunY = +(cy - r * Math.sin(Math.PI - arcRad)).toFixed(1);
+  const endX = +(cx + r * Math.cos(Math.PI - arcRad)).toFixed(1);
+  const endY = +(cy - r * Math.sin(Math.PI - arcRad)).toFixed(1);
+  const largeArc = fraction > 0.5 ? 1 : 0;
+
+  const arcSvg = h('svg', { width: '220', height: '95', viewBox: '0 0 220 95', 'aria-label': `Sonnenstand: ${Math.round(fraction * 100)}%`, style: { flexShrink: '0' } },
+    h('path', { d: 'M 40 90 A 70 70 0 0 1 180 90', fill: 'none', stroke: 'rgba(128,128,128,0.2)', 'stroke-width': '2' }),
+    fraction > 0.01 ? h('path', {
+      d: `M ${startX} ${cy} A ${r} ${r} 0 ${largeArc} 1 ${endX} ${endY}`,
+      fill: 'none', stroke: '#EF9F27', 'stroke-width': '3'
+    }) : null,
+    h('circle', { cx: sunX, cy: sunY, r: '9', fill: '#EF9F27' }),
+    h('text', { x: '36',  y: '108', 'font-size': '10', fill: '#888', 'text-anchor': 'middle' }, '05:00'),
+    h('text', { x: '110', y: '18',  'font-size': '10', fill: '#888', 'text-anchor': 'middle' }, '12:30'),
+    h('text', { x: '184', y: '108', 'font-size': '10', fill: '#888', 'text-anchor': 'middle' }, '21:00')
+  );
+
+  const tariffLabel = p
+    ? (p.tariffType === 'market'
+      ? `Marktpreis: ${(S.marketPrice * 100).toFixed(1)} ct/kWh`
+      : `Festvergütung: ${(p.tariff * 100).toFixed(1)} ct/kWh`)
+    : '';
+
+  // Sidebar
+  const sidebar = h('div', { class: 'sidebar' },
+    h('div', { class: 'sidebar-logo' },
+      icon('solar-panel'),
+      h('div', {},
+        h('div', { class: 'sidebar-logo-name' }, 'SolarTrack'),
+        h('div', { class: 'sidebar-user' }, S.user)
+      )
+    ),
+    h('div', { class: 'sidebar-section' }, 'Meine Anlagen'),
+    h('div', { class: 'plant-list' },
+      ...S.plants.map(pl =>
+        h('div', { class: `plant-item${pl === p ? ' active' : ''}`, onClick: () => { S.selected = pl; loadPlant(pl); } },
+          h('div', { class: 'plant-icon' }, icon('solar-panel')),
+          h('div', { class: 'plant-info' },
+            // NEW: show plant ID in sidebar
+            h('div', { class: 'plant-name' }, `#${pl.id} ${pl.name}`),
+            h('div', { class: 'plant-sub' }, `${pl.kwp} kWp · ${pl.tariffType === 'market' ? 'Marktpreis' : (pl.tariff * 100).toFixed(1) + ' ct'}`)
+          )
+        )
+      )
+    ),
+    h('button', { class: 'add-btn', onClick: () => { S.modal = true; S.editPlant = null; render(); } },
+      icon('plus'), 'Anlage hinzufügen'
+    ),
+    h('div', { class: 'sidebar-spacer' }),
+    h('button', { class: 'logout-btn', onClick: () => {
+      clearInterval(S.liveTimer); clearInterval(S.weatherTimer);
+      S.view = 'login'; S.user = null; S.plants = []; S.selected = null;
+      S.weather = null; S.liveKw = 0;
+      render();
+    } }, icon('logout'), 'Abmelden')
+  );
+
+  // Main content
+  let mainContent;
+  if (!p) {
+    mainContent = h('div', { class: 'main' },
+      h('div', { class: 'empty-state' },
+        icon('solar-panel'),
+        h('p', { style: { fontWeight: '600', marginBottom: '4px', color: 'var(--text-primary)' } }, 'Keine Anlage vorhanden'),
+        h('p', { style: { fontSize: '13px' } }, 'Füge deine erste Solaranlage über die Seitenleiste hinzu.')
+      )
+    );
+  } else {
+    const rate = p.tariffType === 'market' ? S.marketPrice : (p.tariff || 0);
+    const eurPerHour = S.liveKw * rate;
+    const eurPerMin  = eurPerHour / 60;
+
+    // Helper: metric tile where only the numeric span gets updated by liveUpdate()
+    function metricTile(label, id, initialVal, unit) {
+      const valSpan = h('span', {}, initialVal);
+      const unitSpan = h('span', { class: 'metric-unit' }, ` ${unit}`);
+      const valDiv = h('div', { class: 'metric-val' }, valSpan, unitSpan);
+      if (id) valDiv.id = id;
+      return h('div', { class: 'metric' }, h('div', { class: 'metric-label' }, label), valDiv);
+    }
+
+    const topCard = h('div', { class: 'sun-card' },
+      h('div', { class: 'sun-card-header' },
+        h('div', {},
+          // NEW: plant ID in header
+          h('div', { class: 'plant-title' }, `#${p.id} ${p.name}`),
+          h('div', { class: 'plant-meta' }, `${p.kwp} kWp · ${p.address} · Ausrichtung: ${p.orient || 'S'}`),
+          h('div', { class: 'badge-row' },
+            h('span', { class: 'badge badge-green' }, h('span', { class: 'live-dot' }), ' Live'),
+            h('span', { class: 'badge badge-amber' }, tariffLabel),
+            w ? h('span', { class: 'badge badge-blue' }, `${w.icon} ${w.temp}°C · ${w.city}`) : null
+          )
+        ),
+        h('button', { class: 'btn', onClick: () => { S.modal = true; S.editPlant = p; render(); } },
+          icon('edit'), ' Bearbeiten'
+        )
+      ),
+      h('div', { class: 'arc-inner' },
+        arcSvg,
+        // NEW: 6 metrics (3×2 grid): added €/min and €/h
+        h('div', { class: 'metrics-grid' },
+          metricTile('Aktuelle Leistung',    'live-kw',      S.liveKw.toFixed(2),                  'kW'),
+          metricTile('Heute erzeugt',        'live-kwh',     kwh_done.toFixed(1),                  'kWh'),
+          metricTile('Heutige Einnahmen',    'live-eur',     calcRevenue(kwh_done, p).toFixed(2),  '€'),
+          metricTile('Sonneneinstrahlung',   null,           `${Math.round((1 - cloud / 100) * 100)}`, '%'),
+          metricTile('Einnahmen / Minute',   'live-eur-min', eurPerMin.toFixed(4),                 '€/min'),
+          metricTile('Einnahmen / Stunde',   'live-eur-h',   eurPerHour.toFixed(4),                '€/h')
+        )
+      )
+    );
+
+    const weatherRow = w ? h('div', { class: 'weather-row' },
+      h('div', { class: 'weath-item' }, icon('cloud'), h('span', {}, 'Bewölkung: '), h('span', { class: 'weath-val' }, `${w.cloud} %`)),
+      h('div', { class: 'weath-item' }, icon('wind'),  h('span', {}, 'Wind: '),      h('span', { class: 'weath-val' }, `${w.wind} km/h`)),
+      h('div', { class: 'weath-item' }, icon('droplet'),h('span', {}, 'Luftfeuchte: '), h('span', { class: 'weath-val' }, `${w.humidity} %`)),
+      h('div', { class: 'weath-item' }, icon('map-pin'),h('span', {}, 'Datenquelle: '), h('span', { class: 'weath-val' }, 'DWD-Simulation'))
+    ) : null;
+
+    // NEW: forecast cards show "bereits erzeugt" + voraussichtliche + Gesamtprognose
+    const forecastRow = h('div', { class: 'forecast-row' },
+      h('div', { class: 'forecast-card' },
+        h('div', { class: 'fc-period' }, icon('sun'), 'Heute'),
+        h('div', { class: 'fc-done' }, `Bisher: ${kwh_done.toFixed(1)} kWh · ${calcRevenue(kwh_done, p).toFixed(2)} €`),
+        h('div', { class: 'fc-kwh' }, `${kwh_rem_day.toFixed(1)} kWh`),
+        h('div', { class: 'fc-eur' }, `≈ ${calcRevenue(kwh_rem_day, p).toFixed(2)} € noch erwartet`),
+        h('div', { class: 'fc-total' }, `Gesamt heute: ~${kwh_full.toFixed(1)} kWh · ${calcRevenue(kwh_full, p).toFixed(2)} €`),
+        h('div', { class: 'fc-bar' }, h('div', { class: 'fc-fill', style: { width: `${Math.round(fraction * 100)}%` } }))
+      ),
+      h('div', { class: 'forecast-card' },
+        h('div', { class: 'fc-period' }, icon('calendar-week'), 'Laufende Woche'),
+        h('div', { class: 'fc-done' }, `Bisher: ${weekDone.toFixed(1)} kWh · ${calcRevenue(weekDone, p).toFixed(2)} €`),
+        h('div', { class: 'fc-kwh' }, `${kwh_rem_week.toFixed(1)} kWh`),
+        h('div', { class: 'fc-eur' }, `≈ ${calcRevenue(kwh_rem_week, p).toFixed(2)} € noch erwartet`),
+        h('div', { class: 'fc-total' }, `Gesamt Woche: ~${kwh_week_total.toFixed(1)} kWh · ${calcRevenue(kwh_week_total, p).toFixed(2)} €`),
+        h('div', { class: 'fc-bar' }, h('div', { class: 'fc-fill', style: { width: `${Math.round((todayDow - 1) / 7 * 100)}%` } }))
+      ),
+      h('div', { class: 'forecast-card' },
+        h('div', { class: 'fc-period' }, icon('calendar'), 'Laufender Monat'),
+        h('div', { class: 'fc-done' }, `Bisher: ${kwh_month_done.toFixed(1)} kWh · ${calcRevenue(kwh_month_done, p).toFixed(2)} €`),
+        h('div', { class: 'fc-kwh' }, `${kwh_rem_month.toFixed(1)} kWh`),
+        h('div', { class: 'fc-eur' }, `≈ ${calcRevenue(kwh_rem_month, p).toFixed(2)} € noch erwartet`),
+        h('div', { class: 'fc-total' }, `Gesamt Monat: ~${kwh_month_total.toFixed(1)} kWh · ${calcRevenue(kwh_month_total, p).toFixed(2)} €`),
+        h('div', { class: 'fc-bar' }, h('div', { class: 'fc-fill', style: { width: `${Math.round(now.getDate() / daysInMonth * 100)}%` } }))
+      )
+    );
+
+    const tabLabels = { day: 'Heute', week: 'Woche', month: 'Monat' };
+    const legendsByTab = {
+      day:   [['#EF9F27', 'Erzeugt'], ['rgba(136,135,128,0.5)', 'Prognose']],
+      week:  [['#EF9F27', 'Vergangene Tage'], ['rgba(239,159,39,0.3)', 'Prognose']],
+      month: [['#EF9F27', 'Erzeugt'], ['rgba(239,159,39,0.3)', 'Prognose']]
+    };
+    const unitSuffix = S.chartUnit === 'eur' ? '(€)' : '(kWh)';
+    const chartTitles = {
+      day:   S.chartUnit === 'eur' ? 'Tagesverlauf – Leistung (€/h)' : 'Tagesverlauf – Leistung (kW)',
+      week:  `Wochenübersicht – Tagesertrag ${unitSuffix}`,
+      month: `Monatsübersicht – Tagesertrag ${unitSuffix}`
+    };
+
+    // NEW: tab row with kWh/€ toggle
+    const tabRow = h('div', { class: 'tab-row' },
+      h('div', { class: 'tabs' },
+        ...['day', 'week', 'month'].map(t =>
+          h('button', { class: `tab${S.tab === t ? ' active' : ''}`, onClick: () => { S.tab = t; render(); rebuildChart(); } },
+            tabLabels[t]
+          )
+        )
+      ),
+      h('div', { class: 'tab-controls' },
+        // NEW: unit toggle buttons
+        h('div', { class: 'chart-unit-toggle' },
+          h('button', { class: `unit-btn${S.chartUnit === 'kwh' ? ' active' : ''}`, onClick: () => { S.chartUnit = 'kwh'; render(); rebuildChart(); } }, 'kWh'),
+          h('button', { class: `unit-btn${S.chartUnit === 'eur' ? ' active' : ''}`, onClick: () => { S.chartUnit = 'eur'; render(); rebuildChart(); } }, '€')
+        ),
+        S.tab === 'day' ? h('span', { style: { fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '5px' } },
+          h('span', { class: 'live-dot' }), 'Echtzeit-Aktualisierung'
+        ) : null
+      )
+    );
+
+    const chartCard = h('div', { class: 'chart-card' },
+      h('div', { class: 'chart-header' },
+        h('span', { class: 'chart-title' }, chartTitles[S.tab]),
+        h('div', { class: 'legend' },
+          ...legendsByTab[S.tab].map(([color, label]) =>
+            h('span', {}, h('span', { class: 'legend-dot', style: { background: color } }), label)
+          )
+        )
+      ),
+      h('div', { style: { position: 'relative', height: '230px' } },
+        h('canvas', { id: 'chart-canvas', role: 'img', 'aria-label': `${chartTitles[S.tab]} für ${p.name}` }, `${chartTitles[S.tab]}`)
+      )
+    );
+
+    mainContent = h('div', { class: 'main' }, topCard, weatherRow, forecastRow, tabRow, chartCard);
+  }
+
+  const appEl = h('div', { class: 'app' }, sidebar, mainContent);
+  $('root').innerHTML = '';
+  $('root').appendChild(appEl);
+
+  // Modal
+  if (S.modal) {
+    const ep = S.editPlant;
+    const modal = h('div', { class: 'modal-bg', onClick: e => { if (e.target === e.currentTarget) { S.modal = false; render(); } } },
+      h('div', { class: 'modal' },
+        h('div', { class: 'modal-title' },
+          // NEW: show ID in edit modal title
+          ep ? `Anlage #${ep.id} bearbeiten` : 'Neue Solaranlage',
+          h('button', { class: 'btn', style: { padding: '4px 10px', fontSize: '12px' }, onClick: () => { S.modal = false; render(); } }, icon('x'))
+        ),
+        h('div', { class: 'field' },
+          h('label', {}, 'Name der Anlage'),
+          h('input', { type: 'text', id: 'm-name', placeholder: 'z.B. Dach Südseite', value: ep?.name || '' })
+        ),
+        h('div', { class: 'field' },
+          h('label', {}, 'Adresse / PLZ Ort'),
+          h('input', { type: 'text', id: 'm-addr', placeholder: 'z.B. 79110 Freiburg im Breisgau', value: ep?.address || '' })
+        ),
+        h('div', { class: 'row2' },
+          h('div', { class: 'field' },
+            h('label', {}, 'Anlagengröße (kWp)'),
+            h('input', { type: 'number', id: 'm-kwp', placeholder: 'z.B. 10.5', step: '0.1', min: '0.5', value: ep?.kwp || '' })
+          ),
+          h('div', { class: 'field' },
+            h('label', {}, 'Ausrichtung'),
+            h('select', { id: 'm-orient' },
+              [['S', 'Süd'], ['SW', 'Südwest'], ['SE', 'Südost'], ['E', 'Ost/West'], ['N', 'Nord']].map(([v, l]) =>
+                h('option', { value: v, ...(ep?.orient === v ? { selected: '' } : !ep && v === 'S' ? { selected: '' } : {}) }, l)
+              )
+            )
+          )
+        ),
+        h('div', { class: 'field' },
+          h('label', {}, 'Einspeisevergütung'),
+          h('select', { id: 'm-ttype', onChange: e => {
+            const fr = $('m-fix-row');
+            if (fr) fr.style.display = e.target.value === 'fix' ? 'block' : 'none';
+          } },
+            h('option', { value: 'fix', ...(!ep || ep.tariffType === 'fix' ? { selected: '' } : {}) }, 'Festvergütung (ct/kWh)'),
+            h('option', { value: 'market', ...(ep?.tariffType === 'market' ? { selected: '' } : {}) }, 'Marktpreis (EPEX SPOT, aktuell)')
+          )
+        ),
+        h('div', { id: 'm-fix-row', class: 'field', style: { display: ep?.tariffType === 'market' ? 'none' : 'block' } },
+          h('label', {}, 'Vergütungssatz (ct/kWh)'),
+          h('input', { type: 'number', id: 'm-tariff', placeholder: 'z.B. 8.20', step: '0.01', min: '0', value: ep ? (ep.tariff * 100).toFixed(2) : '8.20' })
+        ),
+        h('div', { class: 'btn-row' },
+          ep ? h('button', { class: 'btn btn-danger', style: { marginRight: 'auto' }, onClick: () => {
+            S.plants = S.plants.filter(x => x !== ep);
+            if (S.selected === ep) S.selected = S.plants[0] || null;
+            store.plants[S.user] = S.plants;
+            persist();
+            S.modal = false;
+            render();
+            if (S.selected) loadPlant(S.selected);
+          } }, icon('trash'), ' Löschen') : null,
+          h('button', { class: 'btn', onClick: () => { S.modal = false; render(); } }, 'Abbrechen'),
+          h('button', { class: 'btn btn-primary', onClick: () => {
+            const name   = $('m-name').value.trim();
+            const addr   = $('m-addr').value.trim();
+            const kwp    = parseFloat($('m-kwp').value);
+            const orient = $('m-orient').value;
+            const ttype  = $('m-ttype').value;
+            const tariff = ttype === 'fix' ? parseFloat($('m-tariff').value || '8.2') / 100 : 0;
+            if (!name || !addr || !kwp || kwp <= 0) { alert('Bitte Name, Adresse und kWp ausfüllen.'); return; }
+            if (ep) {
+              Object.assign(ep, { name, address: addr, kwp, orient, tariffType: ttype, tariff });
+            } else {
+              // NEW: auto-increment ID starting at 1
+              store.plantIdCounter[S.user] = (store.plantIdCounter[S.user] || 0) + 1;
+              const newId = store.plantIdCounter[S.user];
+              const np = { id: newId, name, address: addr, kwp, orient, tariffType: ttype, tariff };
+              S.plants.push(np);
+              S.selected = np;
+            }
+            store.plants[S.user] = S.plants;
+            persist();
+            S.modal = false;
+            render();
+            loadPlant(S.selected);
+          } }, 'Speichern')
+        )
+      )
+    );
+    $('root').appendChild(modal);
+  }
+
+  rebuildChart();
+}
+
+// ---- Boot ----
+function render() {
+  if (S.view === 'dashboard') renderDashboard();
+  else renderAuth();
+}
+render();
+</script>
+</body>
+</html>
